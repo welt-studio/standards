@@ -12,7 +12,7 @@
   - `eslint` 10.12.0: corrigido na 10.15.0 (2026-11-13);
   - `@eslint/config-array` 0.23.5: corrigido na 0.23.6 (2026-11-13);
   - `@typescript-eslint/typescript-estree` 8.72.0: corrigido na 8.73.0 (2026-11-16);
-  - `eslint-plugin-import-x` 4.17.1: corrigido na 4.18.1 (2026-11-09);
+  - `eslint-plugin-import-x` 4.18.1 (na `eslint-v6.1.1`): aceita o 11 do override;
   - `eslint-plugin-jsx-a11y-x` 0.2.0: sem correção (a última versão é de maio e ainda pede
     `^10.2.5`).
 
@@ -21,11 +21,10 @@
   para o `security-fix`. As versões corrigidas não precisam mais esperar o `2026-11-23`.
 
 - **Sugestão**:
-  1. subir `eslint`, `typescript-eslint` e `eslint-plugin-import-x`;
+  1. subir `eslint` e `typescript-eslint`;
   2. o `eslint-plugin-jsx-a11y-x` não tem correção: o override do `minimatch` não é à mão. O
-     `security-fix` do `welt-studio/renovate` já abre o PR com ele todo dia (vermelho enquanto o
-     `import-x` 4.17.1 não aceita o `minimatch` 11), e com o passo 1 o PR fica verde e faz merge;
-  3. publicar a `eslint-v6.0.1` e conferir que o `pnpm audit` da CI passou. Os alertas do
+     `security-fix` do `welt-studio/renovate` já abre o PR com ele todo dia;
+  3. publicar a `eslint-v6.1.1` e conferir que o `pnpm audit` da CI passou. Os alertas do
      Dependabot estão desligados: a verificação é a auditoria, não o GitHub.
 
 ### [pre-commit] Projetos sem o `gitleaks-history`: segredo com `--no-verify` chega à `main`

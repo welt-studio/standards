@@ -109,14 +109,14 @@ Pacote em `eslint/`, instalado por tag do git (o repositório é público, entã
 precisa de token: máquina, CI e build Docker baixam como qualquer pacote):
 
 ```json
-"@welt-studio/eslint-config": "github:welt-studio/standards#eslint-v6.1.0&path:/eslint"
+"@welt-studio/eslint-config": "github:welt-studio/standards#eslint-v6.1.1&path:/eslint"
 ```
 
 A v5 quebra o CSS da v4: o `main.tsx` importa só o `./index.css`, e o CSS de pacote (as fontes do
 `@fontsource`, por exemplo) sai do `main.tsx` e entra por `@import` no `src/index.css` (ver "CSS só
 pelo `src/index.css`"). A v6.0.0 lintava o CSS (`css/use-layers`) e não serve: o leitor de CSS do
 Tailwind quebra em sintaxe comum (`@apply px-3.5`), e pacotes feitos de diretivas do Tailwind não
-aceitam `layer()`. A v6.1.0 tira esse lint e tem as mesmas regras da v5; é ela que se usa.
+aceitam `layer()`. A v6.1 tira esse lint e tem as mesmas regras da v5; é a última v6.1 que se usa.
 
 O lockfile guarda o commit exato da tag. Atualizar um projeto é trocar a tag e rodar `pnpm install`;
 o Renovate abre esse PR sozinho quando sai uma tag nova, já com o lockfile (ver "Renovate").
