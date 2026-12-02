@@ -49,8 +49,13 @@ jobs:
       # chegou aos projetos sem ninguém ver.
       - name: Auditoria das dependências (pnpm)
         run: pnpm audit
-      - run: uv sync --locked
+      # Os passos seguintes rodam mesmo com a auditoria vermelha: advisory novo numa dependência não
+      # pode esconder o resultado dos hooks e dos testes do commit (foi assim que a `eslint-v6.1.1`
+      # saiu de um commit em que os hooks nem rodaram).
+      - if: ${{ !cancelled() }}
+        run: uv sync --locked
       - name: Hooks do padrão
+        if: ${{ !cancelled() }}
         run: uv run pre-commit run --all-files --show-diff-on-failure
       # O gitleaks dos hooks acima só varre o stage, vazio na CI: é este passo que pega o segredo de um
       # commit feito com `--no-verify` (ver o hook no `.pre-commit-config.yaml`).
