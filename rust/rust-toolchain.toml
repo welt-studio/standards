@@ -1,0 +1,6 @@
+# O compilador da Welt Studio, fixo: com `stable`, um lint novo do clippy numa atualização do rustup
+# (ou da imagem do runner da CI) deixaria o `clippy -D warnings` vermelho sem mudança de código. Subir
+# a versão é decisão do PO, numa versão nova do standards.
+[toolchain]
+channel = "1.97.0"
+components = ["rustfmt", "clippy"]

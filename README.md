@@ -475,6 +475,39 @@ conhece.
 isso no PR semanal. O Ruff novo pode mudar o resultado do lint ou do format (as versões minor
 promovem regras e mudam o estilo estável), e isso aparece na CI do próprio PR.
 
+## Rust: `rust/` pelo hook `rust-base`
+
+O padrão Rust (PO, `2026-12-02`) vale para os projetos Rust e para a pasta Rust dos monorepos. O
+rustfmt, o clippy e o rustup não herdam config de outro arquivo, então o hook mantém três cópias na
+pasta do `Cargo.toml`, como o `ruff-base`:
+
+| Cópia                 | O que fixa                                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------------------- |
+| `rustfmt.toml`        | 100 colunas, `use_small_heuristics = "Max"`, `style_edition = "2024"`, `lf` e os atalhos estáveis |
+| `clippy.toml`         | aninhamento 5 (`excessive_nesting`); tamanho de função e argumentos no padrão do clippy (100 e 7) |
+| `rust-toolchain.toml` | o compilador exato (`1.97.0`), com rustfmt e clippy: lint novo só chega numa versão do standards  |
+
+Os lints moram no `Cargo.toml`, que o Cargo não deixa herdar de fora. O hook confere que a tabela
+de lints (`[workspace.lints]` num workspace, `[lints]` num crate só) tem cada lint de
+`rust/lints.toml` com o mesmo valor: `unsafe_code` negado, os links quebrados da documentação
+negados, o `clippy::pedantic` inteiro, o `excessive_nesting` em `forbid` (nem `expect` o cala) e
+toda exceção com `reason`. O projeto pode acrescentar lint, não afrouxar um destes. Exceção a uma
+regra do `pedantic` fica na menor função, com `#[expect(clippy::…, reason = "…")]`; jargão no doc
+vai entre crases (o `doc_markdown` é do `pedantic`, e o `clippy.toml` é cópia, sem
+`doc-valid-idents` por projeto).
+
+```yaml
+# .pre-commit-config.yaml
+- repo: https://github.com/welt-studio/standards
+  rev: v7.1.0
+  hooks:
+    - id: rust-base
+      args: [.] # a pasta do Cargo.toml (obrigatória)
+```
+
+O hook não roda o clippy nem o rustfmt: o projeto roda `cargo fmt --all --check` e
+`cargo clippy --all-targets -- -D warnings` no pre-commit e na CI, com o compilador da cópia.
+
 ## Renovate: `renovate/default.json5`
 
 A política de versões de todos os projetos, declarada uma vez. Cada projeto só a herda, com um

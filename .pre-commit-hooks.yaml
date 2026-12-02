@@ -129,3 +129,14 @@
   language: script
   pass_filenames: false
   files: (^\.pre-commit-config\.yaml|package\.json|pnpm-workspace\.yaml)$
+
+# O padrão Rust na pasta do `Cargo.toml` (obrigatória em `args`; ex.: `args: [.]`, ou
+# `args: [packages/desktop/src-tauri]`): mantém `rustfmt.toml`, `clippy.toml` e
+# `rust-toolchain.toml` iguais aos de `rust/` do `rev` declarado, e confere que a tabela de lints do
+# `Cargo.toml` (`[workspace.lints]` ou `[lints]`) tem cada lint de `rust/lints.toml`, com o mesmo valor.
+- id: rust-base
+  name: rust-base (padrão Rust da Welt Studio)
+  entry: hooks/check_rust.py
+  language: script
+  pass_filenames: false
+  always_run: true

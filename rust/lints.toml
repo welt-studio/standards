@@ -1,0 +1,25 @@
+# Os lints Rust da Welt Studio (PO, 2026-12-02), que o hook `rust-base` confere na tabela de lints do
+# `Cargo.toml` (`[workspace.lints]` num workspace, `[lints]` num crate só): cada chave daqui tem de
+# estar lá, com o mesmo valor. O projeto pode acrescentar lint; não pode afrouxar um destes. O Cargo
+# não herda lints de outro arquivo, daí a conferência em vez de cópia.
+
+[rust]
+unsafe_code = "deny"
+
+[rustdoc]
+# Doc que aponta para lugar nenhum parece uma referência e não leva a nada.
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
+redundant_explicit_links = "deny"
+
+[clippy]
+# O `clippy::pedantic` inteiro: todo aviso é erro pelo `-D warnings` do pre-commit e da CI. Onde a
+# regra contradiz o que o código precisa, a exceção fica na menor função possível, com
+# `#[expect(clippy::…, reason = "…")]`. A prioridade -1 deixa o projeto ajustar uma regra do grupo
+# para mais estrita sem desligar o resto.
+pedantic = { level = "warn", priority = -1 }
+# Com `forbid`, o compilador recusa todo `allow` e `expect` dele: o limite do `clippy.toml` não tem
+# exceção.
+excessive_nesting = "forbid"
+# Toda exceção diz por quê.
+allow_attributes_without_reason = "warn"

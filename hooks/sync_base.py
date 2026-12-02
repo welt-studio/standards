@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""Hooks `ruff-base`, `pyright-base`, `prettier-base`, `jscpd-base` e `python-base`: mantêm no
-projeto a cópia do padrão da tag.
+"""Hooks `ruff-base`, `pyright-base`, `prettier-base`, `jscpd-base`, `python-base` e `rust-base`:
+mantêm no projeto a cópia do padrão da tag.
 
-O Ruff (`extend`) e o Pyright (`extends`) só leem arquivo local, e o Prettier e o jscpd não herdam
-config de pacote, então o padrão chega ao projeto como cópia (e a config do projeto, quando há,
-herda dela). O hook roda da cópia deste repo que o pre-commit baixou no `rev` declarado: a versão do
-padrão fica só nesse `rev`. Como um formatter, reescreve a cópia quando ela diverge (ou não existe)
-e sai com 1; a segunda rodada passa. O `ruff-base`, o `pyright-base` e o `python-base` chegam aqui
-pelo `check_ruff.py`, pelo `check_pyright.py` e pelo `check_python.py`, que depois conferem o que
+O Ruff (`extend`) e o Pyright (`extends`) só leem arquivo local, e o Prettier, o jscpd e as
+ferramentas do Rust não herdam config de pacote, então o padrão chega ao projeto como cópia (e a
+config do projeto, quando há, herda dela). O hook roda da cópia deste repo que o pre-commit baixou
+no `rev` declarado: a versão do padrão fica só nesse `rev`. Como um formatter, reescreve a cópia
+quando ela diverge (ou não existe) e sai com 1; a segunda rodada passa. O `ruff-base`, o
+`pyright-base`, o `python-base` e o `rust-base` (três cópias) chegam aqui pelo `check_ruff.py`, pelo
+`check_pyright.py`, pelo `check_python.py` e pelo `check_rust.py`, que depois conferem o que
 contornaria a cópia. Python stdlib, sem dependências.
 
-Uso: `sync_base.py <ruff|pyright|prettier|jscpd|python> [pasta]`. A cópia vai na raiz do projeto,
-ou na `pasta` (relativa à raiz) quando a ferramenta roda de dentro dela, como o Prettier em
-`frontend/`.
+Uso: `sync_base.py <cópia> [pasta]`, com a cópia de `BASES` (`ruff`, `prettier`, `rustfmt`...). A
+cópia vai na raiz do projeto, ou na `pasta` (relativa à raiz) quando a ferramenta roda de dentro
+dela, como o Prettier em `frontend/`.
 """
 
 import sys
@@ -33,13 +34,21 @@ BASES: dict[str, tuple[str, str, str | None]] = {
     # O `.python-version` vai na pasta do pacote Python, onde o uv o procura. Sem cabeçalho: não é
     # garantido que cada leitor do arquivo pule comentário.
     "python": ("python/.python-version", ".python-version", None),
+    # As três do Rust vão na pasta do crate (ou do workspace), onde o rustfmt, o clippy e o rustup
+    # as procuram.
+    "rustfmt": ("rust/rustfmt.toml", "rustfmt.toml", "#"),
+    "clippy": ("rust/clippy.toml", "clippy.toml", "#"),
+    "rust-toolchain": ("rust/rust-toolchain.toml", "rust-toolchain.toml", "#"),
 }
+
+# O hook que mantém mais de uma cópia; os outros são `<nome>-base`.
+SHARED_HOOKS = {"rustfmt": "rust-base", "clippy": "rust-base", "rust-toolchain": "rust-base"}
 
 
 def hook_id(name: str) -> str:
     """O id do hook de `name` no `.pre-commit-hooks.yaml` (`ruff` → `ruff-base`): a declaração que
     as mensagens dos hooks usam."""
-    return f"{name}-base"
+    return SHARED_HOOKS.get(name, f"{name}-base")
 
 
 def copy_name(name: str) -> str:
