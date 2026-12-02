@@ -62,6 +62,7 @@ const COVERED_RULES = new Set([
   "boundaries/dependencies",
   "boundaries/no-unknown-files",
   "import-x/no-cycle",
+  "import-x/order",
   "max-lines",
   "no-restricted-imports",
   "no-restricted-syntax",
@@ -189,6 +190,17 @@ const MAIN_CASES = [
   ['import "./index.css";\n', []],
 ];
 
+// Os imports relativos são um grupo só (`parent`, `sibling` e `index`), em ordem alfabética
+// estrita: `../` vem antes de `./`. A ordem certa é o próprio arquivo do fixture (o parser com
+// tipos só aceita arquivo do `tsconfig`); a errada é o texto lintado no lugar dele.
+const RELATIVE_ORDER = join("apps/web/src/features/budgets/components", "relative-order.ts");
+const RELATIVE_ORDER_CASES = [
+  [
+    'import { budgetsPage } from "./budgets-page";\nimport { total } from "../utils/total";\n\nexport { budgetsPage, total };\n',
+    ["import-x/order"],
+  ],
+];
+
 /** Lint de cada caso como texto no lugar de `file`: nenhum erro de parse, e só as regras esperadas. */
 async function assertCases(file, cases) {
   const eslint = new ESLint();
@@ -208,6 +220,9 @@ async function assertCases(file, cases) {
 }
 
 test("o main.tsx só importa o ./index.css", () => assertCases(MAIN, MAIN_CASES));
+
+test("os imports relativos vêm em ordem alfabética, ../ antes de ./", () =>
+  assertCases(RELATIVE_ORDER, RELATIVE_ORDER_CASES));
 
 test("o que o git ignora fica fora do lint", async () => {
   // O caso só vale se o git de fato ignora o arquivo (o `check-ignore` sai com erro se não ignora).
