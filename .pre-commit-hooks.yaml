@@ -119,3 +119,13 @@
   language: script
   pass_filenames: false
   always_run: true
+
+# A versão única do standards no projeto: uma entrada só dele no `.pre-commit-config.yaml`, com
+# todos os hooks, na tag `vX.Y.Z`, e os pacotes (`github:welt-studio/standards#<tag>&path:/<pasta>`
+# nos `package.json` e `pnpm-workspace.yaml` versionados) na mesma tag.
+- id: standards-version
+  name: standards-version (versão única do padrão da Welt Studio)
+  entry: hooks/check_standards.py
+  language: script
+  pass_filenames: false
+  files: (^\.pre-commit-config\.yaml|package\.json|pnpm-workspace\.yaml)$

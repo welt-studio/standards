@@ -103,13 +103,54 @@ repos:
   o gancho do git guarda o Python de quem o instalou (`INSTALL_PYTHON` em `.git/hooks/pre-commit`),
   e o antigo é o do ambiente do uvx, não o do `.python-version`.
 
+## Versão e publicação
+
+O standards sai numa versão só, `vX.Y.Z`, para tudo: hooks, pacotes (`@welt-studio/eslint-config`,
+`tsconfig`, `prettier-config`, `vitest-config`) e as bases que os hooks copiam. Uma mudança
+transversal (um helper de `hooks/`, um ignore comum) é uma versão, e não uma por pacote.
+
+- **No projeto**, uma entrada só do standards no `.pre-commit-config.yaml`, com todos os hooks que
+  ele usa, e os pacotes na mesma tag do `rev`:
+
+  ```yaml
+  - repo: https://github.com/welt-studio/standards
+    rev: v7.0.0
+    hooks:
+      - id: standards-version
+      - id: ruff-base
+      # ... os hooks de cada padrão (seções abaixo)
+  ```
+
+  ```json
+  "@welt-studio/eslint-config": "github:welt-studio/standards#v7.0.0&path:/eslint"
+  ```
+
+  O hook `standards-version` reprova a segunda entrada, a tag por pacote da numeração antiga
+  (`ruff-v2.2.0`, `eslint-v6.1.1`) e o pacote em outra tag: versões misturadas rodariam o código
+  compartilhado de `hooks/` de commits diferentes. As tags antigas continuam existindo; passar para a
+  versão única é um PR no projeto, à mão (o Renovate não propõe a troca de família).
+
+- **Número:** major quando algo que passava passa a reprovar (regra nova ou mais estrita, plugin que
+  endurece, conferência nova num hook) e no minor do Python (3.14 → 3.15); minor para o que não
+  reprova nada novo, inclusive o patch do Python; patch só para correção que não muda o que reprova.
+- **Onde mora o número:** no `version` dos quatro `package.json` dos pacotes, iguais (o
+  `tests/test_package_versions.py` reprova o que ficar para trás). O PR que prepara a versão sobe os
+  quatro.
+- **Publicar:** a mudança entra na `main` por PR, com a CI verde. Depois, Actions → **Release** →
+  "Run workflow" na `main`: o workflow (`.github/workflows/release.yml`) lê a versão do
+  `eslint/package.json`, confere que ela é maior que a última tag e que o check "Padrão e testes" do
+  commit está verde, e só então cria a tag `v<versão>`. Um ruleset do repo só deixa esse workflow criar tag `v*`: tag à mão em commit
+  vermelho foi o que publicou a `eslint-v6.1.1` sem os hooks terem rodado.
+- **Nos projetos:** o Renovate abre um PR por projeto que sobe o `rev` e os pacotes juntos, com o
+  lockfile, e espera o PO (ver "Renovate").
+
 ## ESLint: `@welt-studio/eslint-config`
 
 Pacote em `eslint/`, instalado por tag do git (o repositório é público, então nenhum ambiente
 precisa de token: máquina, CI e build Docker baixam como qualquer pacote):
 
 ```json
-"@welt-studio/eslint-config": "github:welt-studio/standards#eslint-v6.1.1&path:/eslint"
+"@welt-studio/eslint-config": "github:welt-studio/standards#v7.0.0&path:/eslint"
 ```
 
 A v5 quebra o CSS da v4: o `main.tsx` importa só o `./index.css`, e o CSS de pacote (as fontes do
@@ -121,7 +162,9 @@ A v6.1.1 traz o `eslint-plugin-import-x` 4.18.1, que deixou o `import-x/order` e
 relativos: `../` antes de `./` (a 4.17.1 aceitava as duas ordens). O `--fix` reordena sozinho.
 
 O lockfile guarda o commit exato da tag. Atualizar um projeto é trocar a tag e rodar `pnpm install`;
-o Renovate abre esse PR sozinho quando sai uma tag nova, já com o lockfile (ver "Renovate").
+o Renovate abre esse PR sozinho quando sai uma versão nova, já com o lockfile (ver "Renovate"). Até
+a v6.1.1 o pacote tinha tag própria (`eslint-vX.Y.Z`); da v7.0.0 em diante, a versão é a do
+standards inteiro (ver "Versão e publicação").
 
 ```javascript
 // eslint.config.mjs
@@ -271,19 +314,19 @@ só a pasta `eslint/`. O Prettier (`prettier/ignore`), o jscpd (`jscpd/base.json
 (`extend-exclude`) e o Pyright (`ignore`) leem a lista em arquivo próprio, no formato deles: o
 `tests/test_ignores.py` reprova se alguma divergir da declaração (fora o que é só de uma
 ferramenta, como os lockfiles do Prettier). Padrão novo entra no `ignores.json` e em cada cópia,
-numa tag de cada pacote.
+numa versão nova.
 
-### Publicar uma versão
+### Mudar o pacote
 
-1. Mudar `eslint/`, subir `version` no `eslint/package.json`.
+1. Mudar `eslint/` (a versão sobe nos quatro pacotes, ver "Versão e publicação").
 2. `pnpm test` na raiz: o fixture (`eslint/test/fixture/`, um monorepo mínimo) roda o padrão como
    um projeto que instala o pacote (montado só com o que o `files` do `eslint/package.json` publica)
    e confere o que cada arquivo reprova: feature importando feature, base importando feature, pasta
    fora da estrutura, rota grossa e ciclo que só passa por alias. Regra nova da arquitetura ganha
    caso no fixture, e módulo novo do pacote entra no `files`. O workflow `Test` roda o mesmo em todo
-   push e PR, inclusive nos do Renovate que sobem os plugins.
-3. Commit e tag `eslint-vX.Y.Z` no mesmo commit, push da tag.
-4. O Renovate abre em cada projeto o PR que troca a tag, com o lockfile; revisar e fazer o merge.
+   push e PR, inclusive nos do Renovate que sobem os plugins. O teste confere todas as regras do
+   padrão: cada caso reprova só a regra dele, e o resto do fixture passa limpo.
+3. Publicar pela "Versão e publicação".
 
 ## Python: `python/.python-version` pelo hook `python-base`
 
@@ -293,7 +336,7 @@ mantém o `.python-version` da pasta do pacote Python igual a ele, como o `ruff-
 
 ```yaml
 - repo: https://github.com/welt-studio/standards
-  rev: python-v1.0.0
+  rev: v7.0.0
   hooks:
     - id: python-base
       args: [backend] # a pasta do pacote Python (obrigatória; `.` na raiz)
@@ -339,14 +382,11 @@ cada `version-file` do `setup-uv` vira `version: "X.Y.Z"`, na primeira chave do 
 ```
 
 **Como sobe.** O Renovate propõe o Python novo só aqui, no `python/.python-version` (a regra
-"Minor do Python" do preset vale: minor é decisão do PO). Mergeado, sai uma tag `python-v*`, e o
-Renovate abre em cada projeto o PR que sobe o `rev` do `python-base`. O hook reescreve o
-`.python-version`, e a CI do projeto testa no Python novo. A tag segue o Python: patch do Python
-(3.14.8 → 3.14.9) é minor da tag, e minor do Python (3.14 → 3.15) é major da tag, como a conferência
-nova que reprova o que passava (a `python-v2.0.0`, do uv mínimo). Assim, o PR dos
-projetos sai separado ("cada major no seu") e passa pela decisão do PO, que é o caso do `torch`.
-O PR de patch do Python (minor da tag) faz merge sozinho com a CI verde, como os outros patch e
-minor; o de minor do Python (major da tag) espera o PO.
+"Minor do Python" do preset vale: minor é decisão do PO). Mergeado, sai uma versão do standards, e o
+Renovate abre em cada projeto o PR que sobe o `rev`. O hook reescreve o `.python-version`, e a CI do
+projeto testa no Python novo. Patch do Python (3.14.8 → 3.14.9) é minor do standards, e minor do
+Python (3.14 → 3.15) é major, como a conferência nova que reprova o que passava (ver "Versão e
+publicação"). O PR do standards nos projetos espera o PO, que é o caso do `torch`.
 
 ## Ruff: `ruff/base.toml` pelo hook `ruff-base`
 
@@ -368,7 +408,7 @@ cópia, mantida por um hook de pre-commit deste repo (`hooks/check_ruff.py`, que
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: ruff-v2.1.0
+  rev: v7.0.0
   hooks:
     - id: ruff-base
     - id: ruff
@@ -422,13 +462,11 @@ para todos, numa tag nova.
 A versão do Ruff mora só no `uv.lock` do projeto: os hooks daqui chamam o `uv run`, não instalam
 o Ruff.
 
-### Publicar uma versão do padrão
+### Mudar o padrão
 
-1. Mudar `ruff/base.toml` (ou os hooks `ruff`/`ruff-format`). O `required-version` só sobe quando o
-   padrão passa a usar uma regra que a versão mínima atual não conhece.
-2. Commit e tag `ruff-vX.Y.Z` no mesmo commit, push da tag.
-3. O Renovate troca o `rev` dos hooks `ruff-base`, `ruff` e `ruff-format` em cada projeto, no PR
-   semanal.
+Mudar `ruff/base.toml` (ou os hooks `ruff`/`ruff-format`) e publicar pela "Versão e publicação". O
+`required-version` só sobe quando o padrão passa a usar uma regra que a versão mínima atual não
+conhece.
 
 ### Subir o Ruff num projeto
 
@@ -457,8 +495,8 @@ O preset é lido do `main`, sem tag: mudar a política aqui vale para todos no m
 | Calendário       | uma rodada por semana, na madrugada de segunda (`America/Sao_Paulo`), com a manutenção do lockfile junto. O runner roda todo dia às 03:00; nos outros dias ele só faz merge e corrige vulnerabilidade                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Idade mínima     | a versão mais nova com pelo menos 7 dias de publicada; sem data no registro, fica retida. A trava do pnpm (`minimumReleaseAge` do `pnpm-workspace.yaml`) continua na instalação. Correção de segurança não espera, nem no Renovate nem no `security-fix` (que usa o `minimumReleaseAgeExclude` do pnpm até a versão completar a idade)                                                                                                                                                                                                                                                                                                                               |
 | Agrupamento      | um PR por projeto com tudo que não é major; cada major no seu                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Merge            | patch, minor e lockfile (inclusive os de segurança) fazem merge sozinhos, pelo próprio Renovate (não o nativo do GitHub), só com todos os checks verdes. Major, mesmo de segurança, e os PRs separados abaixo esperam o PO. No standards, todo PR espera o PO, que corta a tag                                                                                                                                                                                                                                                                                                                                                                                       |
-| PR separado      | majors, minor do Python (depende de wheel do `torch`), major de Node e pnpm, e cada um dos pacotes deste repo (`@welt-studio/eslint-config`, `tsconfig`, `prettier-config` e `vitest-config`), com o lockfile                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Merge            | patch, minor e lockfile (inclusive os de segurança) fazem merge sozinhos, pelo próprio Renovate (não o nativo do GitHub), só com todos os checks verdes. Major, mesmo de segurança, e os PRs separados abaixo esperam o PO. No standards, todo PR espera o PO, que publica a versão                                                                                                                                                                                                                                                                                                                                                                                  |
+| PR separado      | majors, minor do Python (depende de wheel do `torch`), major de Node e pnpm, e o standards: o `rev` dos hooks e os pacotes deste repo (`@welt-studio/eslint-config`, `tsconfig`, `prettier-config` e `vitest-config`) num PR só, com o lockfile, esperando o PO                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Segurança        | dependência direta (e a indireta do Python com `uv`): o Renovate acha a falha no OSV e abre o PR na rodada diária, fora do calendário e sem a idade mínima, todas num PR só por projeto. Dependência indireta do JavaScript: o `security-fix` do runner roda o `pnpm audit --fix` todo dia e abre o PR, que também faz merge sozinho com a CI verde (pelo menos um check com sucesso; só pulados não basta). Auditoria que falha, regressão em relação à `main` ou `packageManager` fora de `pnpm@X.Y.Z` (ou de versão que não lê `PNPM_CONFIG_`, como o pnpm 10) derrubam o projeto na rodada, sem PR. Os alertas do Dependabot estão desligados: uma ferramenta só |
 | Actions          | fixadas por SHA, com a versão num comentário                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Fora do Renovate | os `overrides` do pnpm, que o `security-fix` cria e remove, e o `rustsec/audit-check`, preso no commit do `main` até sair release em Node 24                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -470,8 +508,8 @@ docker-compose, workflows e o `.pre-commit-config.yaml` (inclusive o `rev` fixad
 eles não leem: o `version` do `astral-sh/setup-uv` nos workflows, as imagens `ghcr.io/astral-sh/uv` e
 `ghcr.io/pnpm/pnpm` (o GHCR não informa data, então andam pela versão do pacote no PyPI e no npm), o
 `uvx <ferramenta>@<versão>` dos workflows, do `.pre-commit-config.yaml` e do README, o
-`pnpm dlx --package <pacote>@<versão>` do README e os pacotes deste repo pela tag de cada um
-(`eslint-v*`, `tsconfig-v*`, `prettier-v*`, `vitest-v*`). Esses pacotes chegam com o lockfile: o preset roda
+`pnpm dlx --package <pacote>@<versão>` do README e os pacotes deste repo pela versão única
+(`vX.Y.Z`). Esses pacotes chegam com o lockfile: o preset roda
 `pnpm install --lockfile-only --ignore-scripts` no PR, o único comando que o runner permite
 (`allowedCommands`), que recalcula o lockfile sem rodar código de pacote.
 
@@ -512,7 +550,7 @@ cast nem ignore para compensar tipo de lib.
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: pyright-v3.1.0
+  rev: v7.0.0
   hooks:
     - id: pyright-base
     - id: pyright
@@ -578,7 +616,7 @@ No comichub, a troca levou o Pyright de 2374 para 1476 erros (2026-10-26).
 Pacote em `tsconfig/`, instalado por tag do git como o do ESLint:
 
 ```json
-"@welt-studio/tsconfig": "github:welt-studio/standards#tsconfig-v1.0.1&path:/tsconfig"
+"@welt-studio/tsconfig": "github:welt-studio/standards#v7.0.0&path:/tsconfig"
 ```
 
 ```jsonc
@@ -611,7 +649,7 @@ projeto, que não tem `.prettierrc`:
 ```json
 "prettier": "@welt-studio/prettier-config",
 "devDependencies": {
-  "@welt-studio/prettier-config": "github:welt-studio/standards#prettier-v1.1.1&path:/prettier"
+  "@welt-studio/prettier-config": "github:welt-studio/standards#v7.0.0&path:/prettier"
 }
 ```
 
@@ -629,7 +667,7 @@ Projeto em que o Prettier roda de dentro de uma pasta passa a pasta em `args`:
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: prettier-v1.1.1
+  rev: v7.0.0
   hooks:
     - id: prettier-base
       args: [frontend] # só onde o Prettier roda de `frontend/`
@@ -654,7 +692,7 @@ edição da cópia.
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: jscpd-v2.0.0
+  rev: v7.0.0
   hooks:
     - id: jscpd-base
 ```
@@ -710,7 +748,7 @@ o `onFail: "download"` evita isso, porque o pnpm troca de versão sozinho.
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: pnpm-v1.0.0
+  rev: v7.0.0
   hooks:
     - id: pnpm-base
       args: [frontend] # só onde o pnpm-workspace.yaml não está na raiz
@@ -741,7 +779,7 @@ cópia: o projeto é dono do `[tool.pytest.ini_options]` e do `[tool.coverage]`,
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: pytest-v3.0.0
+  rev: v7.0.0
   hooks:
     - id: pytest-base
       args: [backend] # a pasta do pacote Python, quando o pyproject.toml não está na raiz
@@ -831,7 +869,7 @@ o Renovate sobe) e o hook:
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: deptry-v1.0.0
+  rev: v7.0.0
   hooks:
     - id: deptry
       args: [backend] # a pasta do pacote Python (obrigatória; `.` quando o pyproject.toml é o da raiz)
