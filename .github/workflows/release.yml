@@ -1,0 +1,66 @@
+# Publica uma versão do standards: a tag `v<versão>` no commit atual da `main`, só com a CI dele
+# verde (o check "Padrão e testes" do `test.yml`, que roda em todo push na `main`). A versão é a do
+# `version` dos pacotes, que o `tests/test_package_versions.py` mantém igual nos quatro. A tag não é
+# cortada à mão: um ruleset do repo só deixa este workflow criar `v*` (README, "Versão e
+# publicação"). Foi tag à mão em commit vermelho que publicou a `eslint-v6.1.1` sem os hooks rodarem.
+#
+# Rodar: Actions → Release → "Run workflow" na `main`. Não roda teste de novo: lê o resultado do
+# commit, de graça.
+#
+# Todo `uses:` fixado por SHA, com a versão no comentário ao lado; o Renovate atualiza os dois.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  checks: read
+
+# Duas publicações ao mesmo tempo compariam com a mesma última tag.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Publicar
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Conferir a versão e a CI do commit
+        id: check
+        env:
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          # O nome do job do `test.yml`: o check que o commit precisa ter verde.
+          CHECK: Padrão e testes
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          [ "$REF" = refs/heads/main ] || fail "rode na main, não em $REF"
+          VERSION="v$(jq -r .version eslint/package.json)"
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "versão $VERSION fora do formato vX.Y.Z"
+          git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null && fail "a $VERSION já existe"
+          latest="$(git tag -l 'v[0-9]*' | sort -V | tail -1)"
+          if [ -n "$latest" ]; then
+            newest="$(printf '%s\n%s\n' "$latest" "$VERSION" | sort -V | tail -1)"
+            [ "$newest" = "$VERSION" ] || fail "a $VERSION não é maior que a última ($latest)"
+          fi
+          conclusion="$(gh api "repos/$REPO/commits/$SHA/check-runs" -f check_name="$CHECK" \
+            --method GET --jq '[.check_runs[] | .conclusion // .status] | first // "ausente"')"
+          [ "$conclusion" = success ] || fail "o check \"$CHECK\" do $SHA está $conclusion"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Criar a tag
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+          SHA: ${{ github.sha }}
+        run: |
+          git tag "$VERSION" "$SHA"
+          git push origin "refs/tags/$VERSION"
