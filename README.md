@@ -117,6 +117,8 @@ A v5 quebra o CSS da v4: o `main.tsx` importa só o `./index.css`, e o CSS de pa
 pelo `src/index.css`"). A v6.0.0 lintava o CSS (`css/use-layers`) e não serve: o leitor de CSS do
 Tailwind quebra em sintaxe comum (`@apply px-3.5`), e pacotes feitos de diretivas do Tailwind não
 aceitam `layer()`. A v6.1 tira esse lint e tem as mesmas regras da v5; é a última v6.1 que se usa.
+A v6.1.1 traz o `eslint-plugin-import-x` 4.18.1, que deixou o `import-x/order` estrito nos imports
+relativos: `../` antes de `./` (a 4.17.1 aceitava as duas ordens). O `--fix` reordena sozinho.
 
 O lockfile guarda o commit exato da tag. Atualizar um projeto é trocar a tag e rodar `pnpm install`;
 o Renovate abre esse PR sozinho quando sai uma tag nova, já com o lockfile (ver "Renovate").
