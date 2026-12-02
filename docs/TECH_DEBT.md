@@ -182,18 +182,6 @@
 
 ## DX (Developer Experience)
 
-### [ESLint] O teste do pacote só confere as regras da lista `COVERED_RULES`
-
-- [ ] **Severidade**: Média · `2026-12-02`
-- **Arquivos**: `eslint/test/architecture.test.mjs`
-- **Descrição**: os dois testes do fixture filtram as mensagens pela lista `COVERED_RULES`. Uma regra
-  fora dela que fica mais estrita numa versão nova de plugin passa verde aqui e só quebra nos projetos
-  depois da tag. Foi o `import-x/order` na `eslint-v6.1.1` (`2026-12-01`): o check de padrão ficou
-  vermelho em 3 projetos, e o próprio fixture já tinha um arquivo fora de ordem que o filtro escondia.
-- **Sugestão**: tirar a lista e conferir todas as regras em todo o fixture: o `EXPECTED` passa a listar
-  toda mensagem de cada arquivo, e o resto do fixture tem de passar limpo no padrão inteiro. Custa uma
-  limpeza única do fixture.
-
 ### [ESLint] Resolver do TypeScript ignora os `tsconfig` quando o `cwd` do ESLint difere do processo
 
 - [ ] **Severidade**: Média · `2026-10-28`
