@@ -1,0 +1,79 @@
+# Workflow reutilizável: o padrão Welt Studio na CI de um projeto, igual em todos. Roda os hooks do
+# commit (`.pre-commit-config.yaml`) no repo inteiro e o gitleaks no histórico: é também a rede de
+# segurança do commit feito com `--no-verify`. O projeto chama este arquivo do `ci.yml` dele, na mesma
+# versão do `rev` do pre-commit (o hook `standards-version` confere), em vez de manter uma cópia:
+#
+#   standards:
+#     uses: welt-studio/standards/.github/workflows/standards.yml@v7.2.0
+#     with:
+#       python-package: apps/api # a pasta do pacote Python, onde mora o pre-commit (grupo `dev`)
+#       pnpm-dir: . # a pasta do `pnpm-workspace.yaml`; vazio sem pnpm
+#
+# Todo `uses:` fixado por SHA, com a versão no comentário ao lado; o Renovate atualiza os dois.
+name: Standards
+
+on:
+  workflow_call:
+    inputs:
+      python-package:
+        description: "A pasta do pacote Python com o pre-commit no grupo `dev` (`.` na raiz)"
+        required: true
+        type: string
+      pnpm-dir:
+        description: "A pasta do `pnpm-workspace.yaml` (`.` na raiz); vazio quando o projeto não tem pnpm"
+        required: false
+        type: string
+        default: ""
+      skip:
+        description: "Hooks que a CI não roda (`SKIP` do pre-commit), separados por vírgula: só hook que depende da máquina"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  standards:
+    name: Standards
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # O histórico inteiro, que o `gitleaks-history` varre.
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # O uv exato do padrão (o `required-version` do pacote é só a mínima); o Renovate sobe esta
+      # versão e o `python-base` a confere. O ambiente ativado põe no PATH o Python do
+      # `.python-version` do pacote, o mesmo em que o pre-commit (e os hooks) rodam.
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          version: "0.13.1"
+          working-directory: ${{ inputs.python-package }}
+          activate-environment: true
+      # O pnpm e o Node do `devEngines` do `package.json` (o pnpm baixa a versão, `onFail: "download"`).
+      - if: ${{ inputs.pnpm-dir != '' }}
+        uses: pnpm/setup@a0881977cd8ea73b1ed212236c99ca10dcc80cf4 # v3.1.1
+        with:
+          working-directory: ${{ inputs.pnpm-dir }}
+          cache: true
+          install: false
+      # Os hooks locais rodam as ferramentas dos lockfiles (`pnpm exec`, `uv run --project`).
+      - if: ${{ inputs.pnpm-dir != '' }}
+        run: pnpm install --frozen-lockfile
+        working-directory: ${{ inputs.pnpm-dir }}
+      - run: uv sync --locked
+        working-directory: ${{ inputs.python-package }}
+      - name: Hooks do padrão
+        run: uv run --project "$PACKAGE" pre-commit run --all-files --show-diff-on-failure
+        env:
+          PACKAGE: ${{ inputs.python-package }}
+          SKIP: ${{ inputs.skip }}
+      # O gitleaks dos hooks só varre o stage, vazio na CI: é este passo que pega o segredo de um
+      # commit feito com `--no-verify`.
+      - name: Segredos no histórico do git (gitleaks)
+        if: ${{ !cancelled() }}
+        run: uv run --project "$PACKAGE" pre-commit run --hook-stage manual gitleaks-history
+        env:
+          PACKAGE: ${{ inputs.python-package }}

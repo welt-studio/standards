@@ -2,11 +2,13 @@
 """Hook `standards-version`: o projeto usa uma versão só do standards.
 
 Hooks, pacotes e preset saem juntos numa tag `vX.Y.Z` (README, "Versão e publicação"). No projeto,
-isso é uma entrada só do standards no `.pre-commit-config.yaml`, com todos os hooks, e os pacotes
-(`github:welt-studio/standards#<tag>&path:/<pasta>` nos `package.json` e `pnpm-workspace.yaml`
-versionados) na mesma tag do `rev`. O hook reprova a segunda entrada, a tag por pacote da numeração
-antiga (`ruff-v2.2.0`) e o pacote em outra tag: versões misturadas rodam código compartilhado
-(`hooks/repo.py`, `hooks/parsed.py`) de commits diferentes. Python stdlib, sem dependências.
+isso é uma entrada só do standards no `.pre-commit-config.yaml`, com todos os hooks, e na mesma tag
+do `rev` os pacotes (`github:welt-studio/standards#<tag>&path:/<pasta>` nos `package.json` e
+`pnpm-workspace.yaml` versionados) e os workflows reutilizáveis
+(`welt-studio/standards/.github/workflows/<nome>@<tag>` nos workflows do projeto). O hook reprova a
+segunda entrada, a tag por pacote da numeração antiga (`ruff-v2.2.0`) e o pacote ou workflow em
+outra tag: versões misturadas rodam código compartilhado (`hooks/repo.py`, `hooks/parsed.py`) de
+commits diferentes. Python stdlib, sem dependências.
 """
 
 import re
@@ -23,8 +25,13 @@ VERSION = re.compile(r"v\d+\.\d+\.\d+")
 REPO_LINE = r"^[ \t]*-[ \t]*repo:[ \t]*https://github\.com/welt-studio/standards(?:\.git)?[ \t]*"
 REPO = re.compile(REPO_LINE + r"$", re.MULTILINE)
 ENTRY = re.compile(REPO_LINE + r"\n[ \t]*rev:[ \t]*['\"]?(?P<rev>[^\s'\"#]+)", re.MULTILINE)
-PACKAGE = re.compile(r"github:welt-studio/standards#(?P<ref>[^&\"'\s]+)")
+# O pacote (`github:...#<tag>&path:`) e o workflow reutilizável (`.../workflows/x.yml@<tag>`).
+PACKAGE = re.compile(
+    r"(?:github:welt-studio/standards#|welt-studio/standards/\.github/workflows/[\w.-]+@)"
+    r"(?P<ref>[^&\"'\s#]+)"
+)
 MANIFESTS = ("package.json", "pnpm-workspace.yaml")
+WORKFLOWS = PurePosixPath(".github/workflows")
 
 
 def config_problems(text: str) -> tuple[list[str], str | None]:
@@ -59,12 +66,17 @@ def package_problems(manifests: dict[str, str], version: str) -> list[str]:
 
 
 def manifest_paths() -> list[str] | None:
-    """Os `package.json` e `pnpm-workspace.yaml` versionados (`None`, com o motivo, sem git)."""
-    paths = git_paths(HOOK, ["ls-files", "-z", "--", *(f"*{name}" for name in MANIFESTS)])
+    """Os `package.json`, `pnpm-workspace.yaml` e workflows versionados (`None`, com o motivo, sem
+    git)."""
+    pathspecs = [*(f"*{name}" for name in MANIFESTS), f"{WORKFLOWS}/*"]
+    paths = git_paths(HOOK, ["ls-files", "-z", "--", *pathspecs])
     if paths is None:
         return None
     return [
-        path for path in paths if PurePosixPath(path).name in MANIFESTS and Path(path).is_file()
+        path
+        for path in paths
+        if (PurePosixPath(path).name in MANIFESTS or PurePosixPath(path).parent == WORKFLOWS)
+        and Path(path).is_file()
     ]
 
 
