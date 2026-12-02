@@ -2,10 +2,10 @@
 conferem uma versão repetida numa imagem (`python-base`: a do uv; `pnpm-base`: a do pnpm).
 
 A tag da imagem é cópia de uma versão que o Renovate sobe no mesmo PR: a do pnpm é o
-`packageManager`; a do uv é o `version` do `astral-sh/setup-uv` dos workflows (o `required-version`
-é só a mínima do terminal; ver `check_python.py`). O hook reprova a cópia que alguém escrever à mão
-diferente, a tag por variável (que o Renovate não lê) e a imagem sem tag (a `latest`, que muda
-sozinha). Python stdlib, sem dependências.
+`devEngines.packageManager`; a do uv é o `version` do `astral-sh/setup-uv` dos workflows (o
+`required-version` é só a mínima do terminal; ver `check_python.py`). O hook reprova a cópia que
+alguém escrever à mão diferente, a tag por variável (que o Renovate não lê) e a imagem sem tag (a
+`latest`, que muda sozinha). Python stdlib, sem dependências.
 """
 
 import re

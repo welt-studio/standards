@@ -683,26 +683,27 @@ strictDepBuilds: false
 ```
 
 ```json
-// package.json (a versão do pnpm fica só no `packageManager`)
+// package.json (a versão do pnpm fica só aqui, sem o `packageManager`)
 "devEngines": {
-  "packageManager": { "name": "pnpm", "onFail": "error" }
+  "packageManager": { "name": "pnpm", "version": "12.19.0", "onFail": "download" }
 }
 ```
 
-| Regra                                                          | Por quê                                                                                                                                                                                                                                                     |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sem `allowBuilds`                                              | no pnpm, pacote fora do `allowBuilds` nunca roda script. Sem lista, nada roda, em nenhuma versão (um `true` liberaria também as versões futuras: o cenário do worm Shai-Hulud). Pacote que precise mesmo do script é exceção do PO, registrada no TECH_DEBT |
-| `strictDepBuilds: false`                                       | com ele ligado (o padrão), cada pacote com script teria de ser listado à mão como `false` só para a instalação não travar, inclusive os de outro sistema (o `fsevents` do macOS). Desligado, a instalação passa e avisa: `Ignored build scripts: …`         |
-| `devEngines.packageManager` com `onFail: "error"`              | `npm install` reprova (`EBADDEVENGINES`) sem instalar nada, então não há `.npmrc` a manter                                                                                                                                                                  |
-| Sem `ignoreScripts` e sem `--ignore-scripts` no `pnpm install` | já não roda script nenhum; essas formas também pulam os scripts do próprio projeto e não avisam o que foi pulado                                                                                                                                            |
+| Regra                                                                 | Por quê                                                                                                                                                                                                                                                     |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sem `allowBuilds`                                                     | no pnpm, pacote fora do `allowBuilds` nunca roda script. Sem lista, nada roda, em nenhuma versão (um `true` liberaria também as versões futuras: o cenário do worm Shai-Hulud). Pacote que precise mesmo do script é exceção do PO, registrada no TECH_DEBT |
+| `strictDepBuilds: false`                                              | com ele ligado (o padrão), cada pacote com script teria de ser listado à mão como `false` só para a instalação não travar, inclusive os de outro sistema (o `fsevents` do macOS). Desligado, a instalação passa e avisa: `Ignored build scripts: …`         |
+| `devEngines.packageManager` com a versão exata e `onFail: "download"` | `npm install` reprova (`EBADDEVENGINES`) sem instalar nada, então não há `.npmrc` a manter; o pnpm de outra versão baixa e usa a do projeto, e o `pnpm/setup` da CI instala essa mesma. Sem versão, o `pnpm/setup` 3.2 recusa o projeto                     |
+| Sem `ignoreScripts` e sem `--ignore-scripts` no `pnpm install`        | já não roda script nenhum; essas formas também pulam os scripts do próprio projeto e não avisam o que foi pulado                                                                                                                                            |
 
 O hook `pnpm-base` (`hooks/check_pnpm.py`) trava a política: reprova o commit se faltar o
-`strictDepBuilds: false` ou o `devEngines.packageManager`, ou se voltar `allowBuilds`,
-`onlyBuiltDependencies`, `dangerouslyAllowAllBuilds` ou `ignoreScripts`. Também reprova a tag da
-imagem `ghcr.io/pnpm/pnpm` num Dockerfile versionado que divirja do `packageManager`
-(`pnpm@<versão>`), por variável ou sem tag: o Renovate sobe as duas juntas, e o hook pega a escrita à
-mão. Use o pnpm do `packageManager`: versões antigas do pnpm 12 reescrevem o `pnpm-workspace.yaml`
-a cada instalação com um `allowBuilds` de placeholders, que o hook então acusa.
+`strictDepBuilds: false` ou o `devEngines.packageManager` completo, ou se voltar `allowBuilds`,
+`onlyBuiltDependencies`, `dangerouslyAllowAllBuilds`, `ignoreScripts` ou o `packageManager` (a
+segunda declaração da versão). Também reprova a tag da imagem `ghcr.io/pnpm/pnpm` num Dockerfile
+versionado que divirja da versão do `devEngines.packageManager`, por variável ou sem tag: o Renovate
+sobe as duas juntas, e o hook pega a escrita à mão. Versões antigas do pnpm 12 reescrevem o
+`pnpm-workspace.yaml` a cada instalação com um `allowBuilds` de placeholders, que o hook então acusa:
+o `onFail: "download"` evita isso, porque o pnpm troca de versão sozinho.
 
 ```yaml
 # .pre-commit-config.yaml

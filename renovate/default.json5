@@ -236,7 +236,7 @@
       datasourceTemplate: "pypi",
     },
     {
-      // A tag sobe junto do `packageManager`; o hook `pnpm-base` reprova a que divergir.
+      // A tag sobe junto do `devEngines.packageManager`; o hook `pnpm-base` reprova a que divergir.
       description: "pnpm nas imagens do GHCR dos Dockerfiles.",
       customType: "regex",
       managerFilePatterns: ["/(^|/)[^/]*Dockerfile[^/]*$/"],
