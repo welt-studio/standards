@@ -1,0 +1,8 @@
+# Limites do clippy da Welt Studio (PO, 2026-12-02). O tamanho de função (`too_many_lines`, 100) e o
+# número de argumentos (`too_many_arguments`, 7) ficam no padrão do clippy: função maior pede
+# extração, e argumento demais pede uma struct de contexto.
+#
+# O aninhamento por bloco: 5, no `clippy::excessive_nesting`, que conta toda chave aberta (o `impl`,
+# o corpo da função, o `mod tests`, o braço de `match`, a closure). 5 deixa três `if` dentro de um
+# método. Sem o limite, o lint não dispara.
+excessive-nesting-threshold = 5

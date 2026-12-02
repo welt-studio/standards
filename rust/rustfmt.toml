@@ -1,0 +1,11 @@
+# Formatação Rust da Welt Studio (PO, 2026-12-02): a união do que o ylem e o hyleumworks-studio
+# usavam, só com opções estáveis do rustfmt. `cargo fmt --all` aplica.
+#
+# "Max" mantém numa linha a struct e a chamada curtas que cabem nas 100 colunas; sem ele, o rustfmt
+# quebra `Arena { slots, livres }` em quatro linhas.
+max_width = 100
+use_small_heuristics = "Max"
+style_edition = "2024"
+newline_style = "Unix"
+use_field_init_shorthand = true
+use_try_shorthand = true
