@@ -80,3 +80,22 @@
 - **Resolvido**: `2026-10-30` — Descartado (decisão do PO): o comichub, único projeto Django,
   resolveu os stubs no próprio projeto, e um hook que só um projeto usa vai contra o padrão único.
   Volta a valer se um segundo projeto Django entrar.
+
+## DX (Developer Experience)
+
+### [ESLint] O teste do pacote só confere as regras da lista `COVERED_RULES`
+
+- [x] **Severidade**: Média · `2026-12-02`
+- **Arquivos**: `eslint/test/architecture.test.mjs`
+- **Descrição**: os dois testes do fixture filtram as mensagens pela lista `COVERED_RULES`. Uma regra
+  fora dela que fica mais estrita numa versão nova de plugin passa verde aqui e só quebra nos projetos
+  depois da tag. Foi o `import-x/order` na `eslint-v6.1.1` (`2026-12-01`): o check de padrão ficou
+  vermelho em 3 projetos, e o próprio fixture já tinha um arquivo fora de ordem que o filtro escondia.
+- **Sugestão**: tirar a lista e conferir todas as regras em todo o fixture: o `EXPECTED` passa a listar
+  toda mensagem de cada arquivo, e o resto do fixture tem de passar limpo no padrão inteiro. Custa uma
+  limpeza única do fixture.
+- **Resolvido**: `2026-12-02` — A lista saiu: o fixture e os casos de texto conferem todas as regras.
+  A limpeza foi o `vitest` nas `devDependencies` do pacote (os testes do fixture o viam como `any` e
+  reprovavam nas `no-unsafe-*`), a declaração do `*.css?inline` no `vite-env.d.ts` e o
+  `void-value.ts` sem o `return` inútil. Conferido com uma variável sem uso: reprova no
+  `no-unused-vars`, que não estava na lista.
