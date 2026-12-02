@@ -475,6 +475,65 @@ conhece.
 isso no PR semanal. O Ruff novo pode mudar o resultado do lint ou do format (as versões minor
 promovem regras e mudam o estilo estável), e isso aparece na CI do próprio PR.
 
+## CI dos projetos: `ci.yml` com os workflows deste repo
+
+A CI de padrão e de auditoria é a mesma em todo projeto, então mora aqui, como workflow
+reutilizável, e o projeto a chama na mesma versão do `rev` (o hook `standards-version` confere):
+
+| Workflow                          | O que roda                                                                                       |
+| --------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `.github/workflows/standards.yml` | os hooks do commit no repo inteiro e o gitleaks no histórico                                     |
+| `.github/workflows/audit.yml`     | `pnpm audit` (a partir de `high`), `pip-audit` e `cargo audit` (binário pronto), com as exceções |
+
+Cada projeto tem um `ci.yml` só, sem gatilho no push da `main`: o PR já testou o commit que entra
+(merge só por squash, com a branch em dia), e rodar de novo na `main` dobrava os minutos. Um job
+`changes` diz o que o PR tocou, os jobs pesados rodam só quando a parte deles mudou, e o job final
+`ci` é o único check obrigatório da `main` (ruleset da organização): ele reprova quando algum job
+falhou ou foi cancelado, e passa quando foram pulados. Toda segunda, a rodada agendada roda só a
+auditoria, e a vermelha abre uma issue.
+
+```yaml
+name: CI
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1" # só a auditoria
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  standards:
+    if: ${{ github.event_name != 'schedule' }}
+    uses: welt-studio/standards/.github/workflows/standards.yml@v7.2.0
+    with:
+      python-package: apps/api
+      pnpm-dir: .
+  audit:
+    uses: welt-studio/standards/.github/workflows/audit.yml@v7.2.0
+    permissions: { contents: read, issues: write }
+    with:
+      pnpm-dir: .
+      python-packages: '["apps/api"]'
+  # ... os jobs do projeto (testes, imagens), condicionados pelo `changes`
+  ci:
+    if: ${{ always() }}
+    needs: [standards, audit]
+    runs-on: ubuntu-latest
+    steps:
+      - if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: exit 1
+```
+
+A auditoria é obrigatória (PO, `2026-12-02`): vulnerabilidade alta ou crítica trava o merge. A
+exceção é uma lista só, no `.audit-exceptions.toml` da raiz, com `id`, `tool` (`pnpm`, `pip` ou
+`cargo`), `reason` e `expires` (data); vencida, ela reprova a auditoria até alguém corrigir a
+dependência ou renovar com motivo novo. O `pip-audit` e o `cargo audit` não informam a severidade e
+reprovam qualquer uma.
+
 ## Rust: `rust/` pelo hook `rust-base`
 
 O padrão Rust (PO, `2026-12-02`) vale para os projetos Rust e para a pasta Rust dos monorepos. O
@@ -499,7 +558,7 @@ vai entre crases (o `doc_markdown` é do `pedantic`, e o `clippy.toml` é cópia
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v7.1.0
+  rev: v7.2.0
   hooks:
     - id: rust-base
       args: [.] # a pasta do Cargo.toml (obrigatória)

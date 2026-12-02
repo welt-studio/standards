@@ -89,7 +89,28 @@ def test_hook_reads_versioned_manifests(tmp_path: Path, monkeypatch: pytest.Monk
         "catalog:\n  x: github:welt-studio/standards#v6.0.0&path:/x\n",
     )
     write(tmp_path / "docs/package.json.md", PACKAGE % "v1.0.0")
+    write(
+        tmp_path / ".github/workflows/ci.yml",
+        "jobs:\n  a:\n    uses: welt-studio/standards/.github/workflows/audit.yml@v7.0.0\n",
+    )
     git(tmp_path, "add", ".")
     monkeypatch.chdir(tmp_path)
     assert check_standards.main() == 1
-    assert check_standards.manifest_paths() == ["frontend/pnpm-workspace.yaml", "package.json"]
+    assert check_standards.manifest_paths() == [
+        ".github/workflows/ci.yml",
+        "frontend/pnpm-workspace.yaml",
+        "package.json",
+    ]
+
+
+@pytest.mark.parametrize("ref", ["v7.0.0", "v6.0.0"])
+def test_reusable_workflow_follows_the_rev(ref: str) -> None:
+    text = f"    uses: welt-studio/standards/.github/workflows/audit.yml@{ref} # x\n"
+    found = check_standards.package_problems({".github/workflows/ci.yml": text}, "v7.0.0")
+    assert found == (
+        []
+        if ref == "v7.0.0"
+        else [
+            f".github/workflows/ci.yml: `standards#{ref}` na versão do `rev` do pre-commit (v7.0.0)"
+        ]
+    )

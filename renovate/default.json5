@@ -224,5 +224,14 @@
       ],
       datasourceTemplate: "npm",
     },
+    {
+      // O `taiki-e/install-action` baixa o binário pronto da versão do `tool:` (o cargo-audit do
+      // `audit.yml` deste repo); a versão é a do crate.
+      description: "Ferramentas do Rust instaladas pelo `taiki-e/install-action`: `tool: <crate>@<versão>` nos workflows.",
+      customType: "regex",
+      managerFilePatterns: ["/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/"],
+      matchStrings: ["tool: (?<depName>[a-z0-9_-]+)@(?<currentValue>\\d+(?:\\.\\d+)+)"],
+      datasourceTemplate: "crate",
+    },
   ],
 }

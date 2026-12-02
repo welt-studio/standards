@@ -1,0 +1,214 @@
+# Workflow reutilizável: a auditoria de dependências de um projeto, obrigatória no PR (PO,
+# 2026-12-02: vulnerabilidade alta ou crítica trava o merge). O projeto chama este arquivo do `ci.yml`
+# dele, na mesma versão do `rev` do pre-commit:
+#
+#   audit:
+#     uses: welt-studio/standards/.github/workflows/audit.yml@v7.2.0
+#     permissions: { contents: read, issues: write } # a issue da rodada agendada vermelha
+#     with:
+#       pnpm-dir: .
+#       python-packages: '["apps/api"]'
+#       cargo-dirs: '[]'
+#
+# Exceção é uma lista só, no `.audit-exceptions.toml` da raiz do projeto, e cada uma tem motivo e
+# validade; vencida, a auditoria reprova até alguém corrigir ou renovar com novo motivo:
+#
+#   [[exception]]
+#   id = "GHSA-xxxx-xxxx-xxxx" # GHSA no pnpm, o id do pip-audit (PYSEC/GHSA), RUSTSEC no cargo
+#   tool = "pnpm" # pnpm, pip ou cargo
+#   reason = "sem versão corrigida; o código não usa a função afetada"
+#   expires = 2027-01-31
+#
+# O pnpm reprova a partir de `high`. O pip-audit e o cargo-audit não informam a severidade e reprovam
+# qualquer uma: é mais estrito que a regra, e a exceção resolve o caso baixo que não tem correção.
+#
+# Todo `uses:` fixado por SHA, com a versão no comentário ao lado; o Renovate atualiza os dois.
+name: Audit
+
+on:
+  workflow_call:
+    inputs:
+      pnpm-dir:
+        description: "A pasta do `pnpm-workspace.yaml` (`.` na raiz); vazio sem pnpm"
+        required: false
+        type: string
+        default: ""
+      python-packages:
+        description: "As pastas dos pacotes Python (com `uv.lock`), em JSON"
+        required: false
+        type: string
+        default: "[]"
+      python-no-emit:
+        description: "Pacotes que o `uv export` deixa de fora (ex.: stubs fora do PyPI), separados por espaço"
+        required: false
+        type: string
+        default: ""
+      cargo-dirs:
+        description: "As pastas com `Cargo.lock`, em JSON"
+        required: false
+        type: string
+        default: "[]"
+
+permissions:
+  contents: read
+
+jobs:
+  exceptions:
+    name: Exceções da auditoria
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      pnpm: ${{ steps.read.outputs.pnpm }}
+      pip: ${{ steps.read.outputs.pip }}
+      cargo: ${{ steps.read.outputs.cargo }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .audit-exceptions.toml
+          sparse-checkout-cone-mode: false
+      # A lista vira os ids de cada ferramenta. Entrada sem motivo, sem validade ou vencida reprova.
+      - id: read
+        shell: python
+        run: |
+          import datetime, os, sys, tomllib
+          from pathlib import Path
+
+          path = Path(".audit-exceptions.toml")
+          entries = tomllib.loads(path.read_text(encoding="utf-8")).get("exception", []) if path.is_file() else []
+          today = datetime.date.today()
+          tools = {"pnpm": [], "pip": [], "cargo": []}
+          errors = []
+          for entry in entries:
+              name = entry.get("id", "?")
+              missing = [key for key in ("id", "tool", "reason", "expires") if not entry.get(key)]
+              if missing:
+                  errors.append(f"{name}: falta {', '.join(missing)}")
+              elif entry["tool"] not in tools:
+                  errors.append(f"{name}: tool {entry['tool']!r} fora de {', '.join(tools)}")
+              elif not isinstance(entry["expires"], datetime.date):
+                  errors.append(f"{name}: expires é uma data (2027-01-31), sem aspas")
+              elif entry["expires"] < today:
+                  errors.append(f"{name}: venceu em {entry['expires']} ({entry['reason']})")
+              else:
+                  tools[entry["tool"]].append(name)
+          for error in errors:
+              print(f"::error file=.audit-exceptions.toml::{error}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              for tool, ids in tools.items():
+                  output.write(f"{tool}={' '.join(ids)}\n")
+          sys.exit(1 if errors else 0)
+
+  pnpm:
+    name: pnpm audit
+    needs: exceptions
+    if: ${{ inputs.pnpm-dir != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # pnpm e Node do `devEngines`. O audit só lê o lockfile e o registry: nada é instalado.
+      - uses: pnpm/setup@a0881977cd8ea73b1ed212236c99ca10dcc80cf4 # v3.1.1
+        with:
+          working-directory: ${{ inputs.pnpm-dir }}
+          install: false
+      - name: pnpm audit
+        working-directory: ${{ inputs.pnpm-dir }}
+        env:
+          IGNORED: ${{ needs.exceptions.outputs.pnpm }}
+        run: |
+          args=()
+          for id in $IGNORED; do args+=(--ignore "$id"); done
+          pnpm audit --audit-level high "${args[@]}"
+
+  pip:
+    name: pip-audit (${{ matrix.package }})
+    needs: exceptions
+    if: ${{ inputs.python-packages != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(inputs.python-packages) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          version: "0.13.1"
+          working-directory: ${{ matrix.package }}
+      # Audita o lock exportado, sem instalar: nada compila do source, e o próprio pacote (editável,
+      # fora do PyPI) não entra. Todos os grupos e extras: o que roda na CI e no dev conta.
+      - name: pip-audit
+        working-directory: ${{ matrix.package }}
+        env:
+          IGNORED: ${{ needs.exceptions.outputs.pip }}
+          NO_EMIT: ${{ inputs.python-no-emit }}
+        run: |
+          export_args=() audit_args=()
+          for name in $NO_EMIT; do export_args+=(--no-emit-package "$name"); done
+          for id in $IGNORED; do audit_args+=(--ignore-vuln "$id"); done
+          uv export --frozen --all-groups --all-extras --no-emit-project --no-hashes \
+            "${export_args[@]}" --format requirements-txt -o "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit@2.10.1 --strict --disable-pip --no-deps "${audit_args[@]}" \
+            -r "$RUNNER_TEMP/requirements.txt"
+
+  cargo:
+    name: cargo audit (${{ matrix.dir }})
+    needs: exceptions
+    if: ${{ inputs.cargo-dirs != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJSON(inputs.cargo-dirs) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # O binário pronto, em segundos: compilar o cargo-audit a cada rodada levava ~40 minutos.
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: cargo-audit@0.23.0
+      - name: cargo audit
+        working-directory: ${{ matrix.dir }}
+        env:
+          IGNORED: ${{ needs.exceptions.outputs.cargo }}
+        run: |
+          args=()
+          for id in $IGNORED; do args+=(--ignore "$id"); done
+          cargo audit --file Cargo.lock "${args[@]}"
+
+  # Rodada agendada vermelha não notifica ninguém: a issue é o aviso, reaberta e comentada a cada
+  # falha nova. No PR, o check vermelho já é o aviso.
+  notify:
+    name: Issue da auditoria agendada
+    needs: [exceptions, pnpm, pip, cargo]
+    if: ${{ failure() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          TITLE="Security Audit falhou na execução agendada"
+          BODY="A auditoria semanal de dependências terminou vermelha. Os passos que falharam dizem o que mudou.
+
+          Execução: $RUN_URL"
+          EXISTING="$(gh issue list --state all --search "$TITLE in:title" --limit 1 --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING" ]; then
+            gh issue reopen "$EXISTING" 2>/dev/null || true
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            gh issue create --title "$TITLE" --body "$BODY"
+          fi
