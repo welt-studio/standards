@@ -376,9 +376,9 @@ cada `version-file` do `setup-uv` vira `version: "X.Y.Z"`, na primeira chave do 
 `setup-uv` sem nenhum dos dois também ganha o `version`).
 
 ```yaml
-- uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+- uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
   with:
-    version: "0.13.1"
+    version: "0.13.10"
     working-directory: backend
 ```
 
