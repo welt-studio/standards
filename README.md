@@ -139,8 +139,9 @@ transversal (um helper de `hooks/`, um ignore comum) é uma versão, e não uma 
 - **Publicar:** a mudança entra na `main` por PR, com a CI verde. Depois, Actions → **Release** →
   "Run workflow" na `main`: o workflow (`.github/workflows/release.yml`) lê a versão do
   `eslint/package.json`, confere que ela é maior que a última tag e que o check "Padrão e testes" do
-  commit está verde, e só então cria a tag `v<versão>`. Um ruleset do repo só deixa esse workflow criar tag `v*`: tag à mão em commit
-  vermelho foi o que publicou a `eslint-v6.1.1` sem os hooks terem rodado.
+  commit está verde, e só então cria a tag `v<versão>`. Tag `v*` só pelo workflow, nunca à mão: tag
+  à mão em commit vermelho foi o que publicou a `eslint-v6.1.1` sem os hooks terem rodado. Hoje
+  isso é combinado, sem trava no GitHub (ver o `docs/TECH_DEBT.md`).
 - **Nos projetos:** o Renovate abre um PR por projeto que sobe o `rev` e os pacotes juntos, com o
   lockfile, e espera o PO (ver "Renovate").
 
