@@ -56,27 +56,11 @@ function linkDevDependencies(target) {
   }
 }
 
-// As regras que este teste cobre. As outras do padrão também rodam no fixture, mas não são o
-// assunto aqui.
-const COVERED_RULES = new Set([
-  "boundaries/dependencies",
-  "boundaries/no-unknown-files",
-  "import-x/no-cycle",
-  "import-x/order",
-  "max-lines",
-  "no-restricted-imports",
-  "no-restricted-syntax",
-  "react-refresh/only-export-components",
-  "@typescript-eslint/only-throw-error",
-  "@typescript-eslint/no-misused-promises",
-  "@typescript-eslint/no-floating-promises",
-  "@typescript-eslint/no-confusing-void-expression",
-  "@typescript-eslint/unbound-method",
-  "vitest/unbound-method",
-  "vitest/expect-expect",
-]);
+// Todas as regras do padrão, sem lista das "cobertas": uma regra que fica mais estrita numa versão
+// nova de plugin reprova aqui, no fixture, e não nos projetos depois da tag (foi o `import-x/order`
+// na `eslint-v6.1.1`). Por isso cada caso do fixture reprova só a regra dele, e o resto passa limpo.
 
-// O que cada arquivo do fixture deve reprovar; arquivo fora daqui não reprova nenhuma das regras.
+// O que cada arquivo do fixture deve reprovar; arquivo fora daqui não reprova regra nenhuma.
 const EXPECTED = {
   "apps/web/src/App.tsx": ["boundaries/no-unknown-files"],
   "apps/web/src/helpers/value.ts": ["boundaries/no-unknown-files"],
@@ -147,13 +131,7 @@ test("o fixture reprova só o que a arquitetura e os imports proíbem", async ()
     results
       .map((result) => [
         result.filePath.slice(project.length + 1),
-        [
-          ...new Set(
-            result.messages
-              .map((message) => message.ruleId)
-              .filter((ruleId) => COVERED_RULES.has(ruleId)),
-          ),
-        ].sort(),
+        [...new Set(result.messages.map((message) => message.ruleId))].sort(),
       ])
       .filter(([, rules]) => rules.length > 0),
   );
@@ -201,20 +179,14 @@ const RELATIVE_ORDER_CASES = [
   ],
 ];
 
-/** Lint de cada caso como texto no lugar de `file`: nenhum erro de parse, e só as regras esperadas. */
+/** Lint de cada caso como texto no lugar de `file`: nenhum erro de parse, e exatamente as regras esperadas. */
 async function assertCases(file, cases) {
   const eslint = new ESLint();
   for (const [code, expected] of cases) {
     const [result] = await eslint.lintText(code, { filePath: join(project, file) });
     const fatal = result.messages.filter((message) => message.fatal);
     assert.deepEqual(fatal, [], code);
-    const rules = [
-      ...new Set(
-        result.messages
-          .map((message) => message.ruleId)
-          .filter((ruleId) => COVERED_RULES.has(ruleId)),
-      ),
-    ].sort();
+    const rules = [...new Set(result.messages.map((message) => message.ruleId))].sort();
     assert.deepEqual(rules, expected, code);
   }
 }
