@@ -1,8 +1,8 @@
 # Publica uma versão do standards: a tag `v<versão>` no commit atual da `main`, só com a CI dele
 # verde (o check "Padrão e testes" do `test.yml`, que roda em todo push na `main`). A versão é a do
-# `version` dos pacotes, que o `tests/test_package_versions.py` mantém igual nos quatro. A tag não é
-# cortada à mão: um ruleset do repo só deixa este workflow criar `v*` (README, "Versão e
-# publicação"). Foi tag à mão em commit vermelho que publicou a `eslint-v6.1.1` sem os hooks rodarem.
+# `version` dos pacotes, que o `tests/test_package_versions.py` mantém igual nos quatro. Tag `v*` só
+# por aqui, nunca à mão (README, "Versão e publicação"): foi tag à mão em commit vermelho que
+# publicou a `eslint-v6.1.1` sem os hooks rodarem. Sem trava no GitHub (ver o `docs/TECH_DEBT.md`).
 #
 # Rodar: Actions → Release → "Run workflow" na `main`. Não roda teste de novo: lê o resultado do
 # commit, de graça.

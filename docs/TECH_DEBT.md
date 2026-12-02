@@ -59,6 +59,20 @@
 
 ## Produção / Infra
 
+### [Release] Nada impede cortar tag `v*` à mão, fora do workflow `Release`
+
+- [ ] **Severidade**: Média · `2026-12-02`
+- **Arquivos**: `.github/workflows/release.yml`
+- **Descrição**: o `Release` só cria a tag com a CI do commit verde, mas qualquer um com escrita no
+  repo (inclusive o `gh` do agente, que age como o PO) ainda pode dar `git push` de uma tag `v*` em
+  commit vermelho, que é como a `eslint-v6.1.1` saiu. O ruleset de tag não aceita o GitHub Actions
+  como exceção ("must be part of the ruleset source or owner organization"), e o PO decidiu
+  (`2026-12-02`) ficar sem ruleset por ora, no combinado. Custo: a garantia de "tag só com CI verde"
+  depende de ninguém esquecer.
+- **Sugestão**: chave de deploy só do `standards`, com escrita, guardada como segredo
+  (`RELEASE_DEPLOY_KEY`); o `release.yml` faz o checkout e o push da tag com ela, e um ruleset de tag
+  `v*` (criação, atualização e remoção) tem essa chave como única exceção.
+
 ### [Renovate] `rustsec/audit-check` fora do Renovate, preso num commit do `main`
 
 - [ ] **Severidade**: Média · `2026-10-28`
