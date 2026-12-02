@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Hook `pnpm-base`: confere no projeto a política de scripts de instalação do padrão.
 
-Nenhuma dependência roda script de instalação e o projeto só se instala pelo pnpm, com duas
-declarações (README, "pnpm: scripts de instalação das dependências"): `strictDepBuilds: false` no
-`pnpm-workspace.yaml`, sem `allowBuilds`, e `devEngines.packageManager` com o pnpm e
-`onFail: "error"` no `package.json`. O hook reprova, com o motivo, quando uma delas falta ou quando
-volta o que elas substituem.
+Nenhuma dependência roda script de instalação e o projeto só se instala pelo pnpm, na versão do
+projeto, com duas declarações (README, "pnpm: scripts de instalação das dependências"):
+`strictDepBuilds: false` no `pnpm-workspace.yaml`, sem `allowBuilds`, e `devEngines.packageManager`
+com o pnpm, a versão exata e `onFail: "download"` no `package.json`. O hook reprova, com o motivo,
+quando uma delas falta ou quando volta o que elas substituem, inclusive o `packageManager`: seria a
+segunda declaração da versão do pnpm.
 
-A versão do pnpm é a do `packageManager` do mesmo `package.json` (`pnpm@<versão>`). A tag da imagem
-`ghcr.io/pnpm/pnpm` nos Dockerfiles versionados é a cópia dela: o hook reprova a que divergir, a
-tag por variável e a imagem sem tag. Python stdlib, sem dependências.
+A tag da imagem `ghcr.io/pnpm/pnpm` nos Dockerfiles versionados é a cópia dessa versão: o hook
+reprova a que divergir, a tag por variável e a imagem sem tag. Python stdlib, sem dependências.
 
 Uso: `check_pnpm.py [pasta]`, com a pasta do `pnpm-workspace.yaml` (relativa à raiz) quando ele não
 está na raiz, como em `frontend/`.
@@ -25,8 +25,8 @@ from parsed import Table, table
 
 HOOK = "pnpm-base"
 PNPM_IMAGE = "ghcr.io/pnpm/pnpm"
-# `pnpm@12.14.0`, com ou sem o hash que o Corepack acrescenta (`+sha512.…`).
-PACKAGE_MANAGER = re.compile(r"pnpm@(?P<version>\d+\.\d+\.\d+)(?:\+\S+)?")
+# A versão exata: faixa deixaria o pnpm de cada máquina (e o da CI) escolher uma diferente.
+EXACT_VERSION = re.compile(r"\d+\.\d+\.\d+")
 
 # Chave de primeiro nível do YAML (coluna 0), com o valor e um comentário opcional. O
 # `pnpm-workspace.yaml` só precisa ser lido nas chaves de primeiro nível, e a stdlib não tem YAML.
@@ -62,28 +62,43 @@ def workspace_problems(text: str) -> list[str]:
     return problems
 
 
+def pnpm_version(package: Table) -> str | None:
+    """A versão do pnpm do projeto: a do `devEngines.packageManager`, quando é exata."""
+    version = table(table(package.get("devEngines")).get("packageManager")).get("version")
+    return version if isinstance(version, str) and EXACT_VERSION.fullmatch(version) else None
+
+
 def package_problems(package: Table) -> list[str]:
     manager = table(table(package.get("devEngines")).get("packageManager"))
-    if manager.get("name") == "pnpm" and manager.get("onFail") == "error":
-        return []
-    expected = '{ "name": "pnpm", "onFail": "error" }'
-    return [f"package.json: `devEngines.packageManager` = {expected} (o npm recusa o projeto)"]
+    problems: list[str] = []
+    if not (
+        manager.get("name") == "pnpm"
+        and manager.get("onFail") == "download"
+        and pnpm_version(package) is not None
+    ):
+        expected = '{ "name": "pnpm", "version": "<x.y.z>", "onFail": "download" }'
+        problems.append(
+            f"package.json: `devEngines.packageManager` = {expected} (o pnpm baixa essa versão, "
+            "e o npm recusa o projeto)"
+        )
+    if "packageManager" in package:
+        problems.append(
+            "package.json: sem `packageManager`: a versão do pnpm fica só no "
+            "`devEngines.packageManager`"
+        )
+    return problems
 
 
 def image_problems(paths: list[str], package: Table, package_path: Path) -> list[str]:
-    """A tag da imagem do pnpm contra o `packageManager`, quando a imagem é usada."""
+    """A tag da imagem do pnpm contra a versão do projeto, quando a imagem é usada."""
     if not any(PNPM_IMAGE in line for path in paths for _, line in dockerfiles.lines(path)):
         return []
-    declared = package.get("packageManager")
-    match = PACKAGE_MANAGER.fullmatch(declared) if isinstance(declared, str) else None
-    if match is None:
-        message = (
-            f"{package_path}: `packageManager` = `pnpm@<versão>`: os Dockerfiles usam a "
-            f"`{PNPM_IMAGE}`, e a tag dela é a cópia dessa versão"
-        )
-        return [message]
-    source = f"`packageManager` de {package_path}"
-    return dockerfiles.tag_problems(paths, PNPM_IMAGE, match["version"], source)
+    version = pnpm_version(package)
+    if version is None:
+        # O `package_problems` já acusa a versão que falta; sem ela, não há com o que comparar.
+        return []
+    source = f"`devEngines.packageManager` de {package_path}"
+    return dockerfiles.tag_problems(paths, PNPM_IMAGE, version, source)
 
 
 def main(args: list[str]) -> int:

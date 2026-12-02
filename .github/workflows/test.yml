@@ -37,8 +37,8 @@ jobs:
         with:
           version: "0.13.1"
           activate-environment: true
-      # O pnpm do `packageManager` e o Node do `devEngines.runtime` do `package.json` da raiz (o pnpm o
-      # baixa, `onFail: "download"`): a única declaração de cada versão.
+      # O pnpm e o Node do `devEngines` do `package.json` da raiz (o pnpm baixa o Node,
+      # `onFail: "download"`): a única declaração de cada versão.
       - uses: pnpm/setup@a0881977cd8ea73b1ed212236c99ca10dcc80cf4 # v3.1.1
         with:
           cache: true
