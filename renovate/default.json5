@@ -92,6 +92,14 @@
       enabled: false,
     },
     {
+      // O `uv.lock` deste repo e o `uvx pre-commit@` do `standards.yml` (projeto sem pacote Python)
+      // têm a mesma versão (`tests/test_tool_versions.py`): separadas, cada PR ficaria vermelho.
+      description: "O pre-commit sobe junto no lock e no workflow do standards.",
+      matchRepositories: ["welt-studio/standards"],
+      matchPackageNames: ["pre-commit"],
+      groupName: "pre-commit",
+    },
+    {
       description: "Major de Node e pnpm vêm juntos em todos os lugares do projeto, para revisão.",
       matchDepNames: ["node", "pnpm"],
       matchUpdateTypes: ["major"],
