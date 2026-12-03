@@ -508,12 +508,12 @@ concurrency:
 jobs:
   standards:
     if: ${{ github.event_name != 'schedule' }}
-    uses: welt-studio/standards/.github/workflows/standards.yml@v7.2.0
+    uses: welt-studio/standards/.github/workflows/standards.yml@v7.3.0
     with:
       python-package: apps/api
       pnpm-dir: .
   audit:
-    uses: welt-studio/standards/.github/workflows/audit.yml@v7.2.0
+    uses: welt-studio/standards/.github/workflows/audit.yml@v7.3.0
     permissions: { contents: read, issues: write }
     with:
       pnpm-dir: .
@@ -533,6 +533,22 @@ exceção é uma lista só, no `.audit-exceptions.toml` da raiz, com `id`, `tool
 `cargo`), `reason` e `expires` (data); vencida, ela reprova a auditoria até alguém corrigir a
 dependência ou renovar com motivo novo. O `pip-audit` e o `cargo audit` não informam a severidade e
 reprovam qualquer uma.
+
+### Projeto sem pacote Python
+
+O pre-commit é um programa Python, mesmo quando os hooks rodam Node ou Rust: nos projetos com pacote
+Python, ele vem do grupo `dev` (a versão do `uv.lock`). O projeto sem pacote Python (só Rust, por
+exemplo) não ganha um `pyproject.toml` só para isso:
+
+- **Na CI**, chama o `standards.yml` sem `python-package`; o workflow roda o pre-commit pelo
+  `uvx`, na versão exata do padrão (a do `uv.lock` deste repo, `tests/test_tool_versions.py`).
+- **Na máquina**, o uv e o pre-commit são pré-requisitos, instalados uma vez:
+  `uv tool install pre-commit` e, no repo, `pre-commit install`.
+- **A mínima** fica no `.pre-commit-config.yaml`: `minimum_pre_commit_version: "4.7.0"` faz o
+  pre-commit velho demais parar com uma mensagem clara. Mais novo passa, como o `required-version`
+  do uv.
+- **A trava** é a CI: quem não instalou os ganchos commita sem hooks, e o job `standards` reprova o
+  PR (o check `ci` é obrigatório).
 
 ## Rust: `rust/` pelo hook `rust-base`
 
@@ -558,7 +574,7 @@ vai entre crases (o `doc_markdown` é do `pedantic`, e o `clippy.toml` é cópia
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v7.2.0
+  rev: v7.3.0
   hooks:
     - id: rust-base
       args: [.] # a pasta do Cargo.toml (obrigatória)

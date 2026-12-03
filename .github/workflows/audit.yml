@@ -3,7 +3,7 @@
 # dele, na mesma versão do `rev` do pre-commit:
 #
 #   audit:
-#     uses: welt-studio/standards/.github/workflows/audit.yml@v7.2.0
+#     uses: welt-studio/standards/.github/workflows/audit.yml@v7.3.0
 #     permissions: { contents: read, issues: write } # a issue da rodada agendada vermelha
 #     with:
 #       pnpm-dir: .
