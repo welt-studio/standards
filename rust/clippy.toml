@@ -6,3 +6,7 @@
 # o corpo da função, o `mod tests`, o braço de `match`, a closure). 5 deixa três `if` dentro de um
 # método. Sem o limite, o lint não dispara.
 excessive-nesting-threshold = 5
+
+# Os lints que mudam a assinatura (passar por valor, `Option<&T>` no lugar de `&Option<T>`) valem
+# também para itens `pub`: os projetos são apps, sem API publicada a preservar (PO, 2026-12-03).
+avoid-breaking-exported-api = false

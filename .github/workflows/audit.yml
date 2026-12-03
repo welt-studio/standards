@@ -3,7 +3,7 @@
 # dele, na mesma versão do `rev` do pre-commit:
 #
 #   audit:
-#     uses: welt-studio/standards/.github/workflows/audit.yml@v7.3.0
+#     uses: welt-studio/standards/.github/workflows/audit.yml@v7.4.0
 #     permissions: { contents: read, issues: write } # a issue da rodada agendada vermelha
 #     with:
 #       pnpm-dir: .
@@ -20,7 +20,9 @@
 #   expires = 2027-01-31
 #
 # O pnpm reprova a partir de `high`. O pip-audit e o cargo-audit não informam a severidade e reprovam
-# qualquer uma: é mais estrito que a regra, e a exceção resolve o caso baixo que não tem correção.
+# qualquer uma: é mais estrito que a regra, e a exceção resolve o caso baixo que não tem correção. O
+# cargo-audit também reprova crate retirado do registro (`--deny yanked`), que sem a opção só avisa:
+# a auditoria é a única dos projetos, e o `cargo deny` deles fica com licenças, bans e fontes.
 #
 # Todo `uses:` fixado por SHA, com a versão no comentário ao lado; o Renovate atualiza os dois.
 name: Audit
@@ -182,7 +184,7 @@ jobs:
         run: |
           args=()
           for id in $IGNORED; do args+=(--ignore "$id"); done
-          cargo audit --file Cargo.lock "${args[@]}"
+          cargo audit --file Cargo.lock --deny yanked "${args[@]}"
 
   # Rodada agendada vermelha não notifica ninguém: a issue é o aviso, reaberta e comentada a cada
   # falha nova. No PR, o check vermelho já é o aviso.
