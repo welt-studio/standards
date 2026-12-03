@@ -4,7 +4,7 @@
 # versão do `rev` do pre-commit (o hook `standards-version` confere), em vez de manter uma cópia:
 #
 #   standards:
-#     uses: welt-studio/standards/.github/workflows/standards.yml@v7.3.0
+#     uses: welt-studio/standards/.github/workflows/standards.yml@v7.4.0
 #     with:
 #       python-package: apps/api # a pasta do pacote Python, onde mora o pre-commit (grupo `dev`)
 #       pnpm-dir: . # a pasta do `pnpm-workspace.yaml`; vazio sem pnpm

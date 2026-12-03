@@ -27,6 +27,21 @@
   3. publicar a `eslint-v6.1.1` e conferir que o `pnpm audit` da CI passou. Os alertas do
      Dependabot estão desligados: a verificação é a auditoria, não o GitHub.
 
+### [Cargo] `pin-project-lite` 0.2.19 entrou antes dos 7 dias da política (exceção do PO)
+
+- [ ] **Severidade**: Média · `2026-12-03`
+- **Arquivos**: nos projetos, `Cargo.lock` (nebul-ai `packages/desktop/src-tauri`, ylem; o
+  hyleumworks-studio quando migrar)
+- **Descrição**: a `v7.4.0` faz o `cargo audit` reprovar crate retirado do registro
+  (`--deny yanked`). O autor do `pin-project-lite` retirou todas as versões até a 0.2.18, e a única
+  válida é a 0.2.19, de `2026-12-02`. Ele não é dependência direta de nenhum projeto (vem do tokio,
+  hyper, reqwest, tracing, futures), então não há troca. O PO decidiu (`2026-12-03`) subir hoje,
+  com todos os projetos alinhados na `v7.4.0`, em vez de esperar o `2026-12-09`. Custo: a versão tem
+  um dia, e a regra dos 7 dias existe para não pegar versão nova com defeito ou comprometida.
+- **Sugestão**: em `2026-12-09` (a 0.2.19 completa 7 dias), conferir se ela continua válida e sem
+  aviso no RustSec, e mover esta entrada para o histórico. Se sair uma 0.2.20 por defeito, subir
+  pela política normal.
+
 ### [pre-commit] Projetos sem o `gitleaks-history`: segredo com `--no-verify` chega à `main`
 
 - [ ] **Severidade**: Alta · `2026-11-18`

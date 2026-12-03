@@ -508,12 +508,12 @@ concurrency:
 jobs:
   standards:
     if: ${{ github.event_name != 'schedule' }}
-    uses: welt-studio/standards/.github/workflows/standards.yml@v7.3.0
+    uses: welt-studio/standards/.github/workflows/standards.yml@v7.4.0
     with:
       python-package: apps/api
       pnpm-dir: .
   audit:
-    uses: welt-studio/standards/.github/workflows/audit.yml@v7.3.0
+    uses: welt-studio/standards/.github/workflows/audit.yml@v7.4.0
     permissions: { contents: read, issues: write }
     with:
       pnpm-dir: .
@@ -532,7 +532,8 @@ A auditoria é obrigatória (PO, `2026-12-02`): vulnerabilidade alta ou crítica
 exceção é uma lista só, no `.audit-exceptions.toml` da raiz, com `id`, `tool` (`pnpm`, `pip` ou
 `cargo`), `reason` e `expires` (data); vencida, ela reprova a auditoria até alguém corrigir a
 dependência ou renovar com motivo novo. O `pip-audit` e o `cargo audit` não informam a severidade e
-reprovam qualquer uma.
+reprovam qualquer uma. O `cargo audit` reprova também crate retirado do registro (`yanked`); o `cargo deny` do
+projeto, se houver, fica com licenças, bans e fontes, sem `advisories`.
 
 ### Projeto sem pacote Python
 
@@ -574,7 +575,7 @@ vai entre crases (o `doc_markdown` é do `pedantic`, e o `clippy.toml` é cópia
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v7.3.0
+  rev: v7.4.0
   hooks:
     - id: rust-base
       args: [.] # a pasta do Cargo.toml (obrigatória)
