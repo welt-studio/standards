@@ -53,12 +53,14 @@
   osvVulnerabilityAlerts: true,
 
   // Merge automático de patch, minor, lockfile e correção de segurança (decisão do PO, 2026-11-18;
-  // desligado desde 2026-10-23). O merge é do próprio Renovate, não o nativo do GitHub: ele só junta
-  // com todos os checks verdes, sem depender de proteção de branch, e numa rodada do runner. Um
-  // check que não começou (cota de Actions esgotada) conta como falha, e o PR espera. O `rebaseWhen`
-  // fica no padrão (`auto`): com merge automático, o PR é refeito quando fica atrás da `main`, e dois
-  // PRs não entram um depois do outro sem terem sido testados juntos.
-  platformAutomerge: false,
+  // desligado desde 2026-10-23). O merge é o nativo do GitHub (decisão do PO, 2026-12-04): o Renovate
+  // liga o auto-merge no PR, e o GitHub junta assim que o check `ci` fica verde, sem esperar a rodada
+  // seguinte do runner. Quem segura é o ruleset da organização: o `ci` (que agrega todos os jobs do
+  // projeto, a auditoria inclusive) é obrigatório e estrito, o PR precisa estar em dia com a `main`.
+  // Por isso o `rebaseWhen` fica no padrão (`auto`, que com merge automático é "atrás da `main`"): o
+  // Renovate refaz o PR que ficou para trás, e dois PRs não entram um depois do outro sem terem sido
+  // testados juntos. Pré-requisito no projeto: "Allow auto-merge" ligado no repositório.
+  platformAutomerge: true,
 
   packageRules: [
     {
