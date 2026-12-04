@@ -74,10 +74,27 @@ repos:
 ```
 
 - **Básicos** (`pre-commit-hooks`): espaço no fim de linha, fim de arquivo, `check-yaml`/`json`/`toml`,
-  arquivo grande, marcador de conflito, chave privada, fim de linha `lf` (`mixed-line-ending
+  chave privada, fim de linha `lf` (`mixed-line-ending
 --fix=lf`, como o Ruff e o Prettier) e dois arquivos que só diferem na caixa
   (`check-case-conflict`, que quebra o checkout no macOS e no Windows). Mais o gitleaks e o
   conventional-pre-commit (`stages: [commit-msg]`).
+- **Arquivo grande e marcador de conflito vêm do standards** (hooks `large-files` e
+  `merge-conflict`), não do `pre-commit-hooks`: na CI o pre-commit roda no repo inteiro, e os dois de
+  lá, com as opções de fábrica, não olhariam nada. O `check-added-large-files` confere só o arquivo
+  adicionado no commit (o stage da CI está vazio), e o `check-merge-conflict` só procura marcador
+  durante um merge ou rebase. Os do standards são os mesmos, com `--enforce-all` (e o limite da casa,
+  1.000 KB) e `--assume-in-merge` embutidos, pelo `uvx`: a opção não tem como faltar. Arquivo grande
+  de propósito fica no `exclude:` do hook no projeto, com o motivo num comentário:
+
+  ```yaml
+  - repo: https://github.com/welt-studio/standards
+    rev: v8.0.0
+    hooks:
+      - id: large-files
+        exclude: (^|/)pdf\.worker\.min\.mjs$ # o motivo
+      - id: merge-conflict
+  ```
+
 - **SHA com `# frozen: vX.Y.Z`** nos repos de terceiros. O gerenciador `pre-commit` do Renovate
   (ligado pelo `:enablePreCommit` do preset) lê essa forma e atualiza o SHA e o comentário juntos.
 - **Testes no `pre-push`**: pytest (com `--cov` no `addopts`, ver "Testes (pytest)") e vitest
@@ -508,12 +525,12 @@ concurrency:
 jobs:
   standards:
     if: ${{ github.event_name != 'schedule' }}
-    uses: welt-studio/standards/.github/workflows/standards.yml@v7.4.0
+    uses: welt-studio/standards/.github/workflows/standards.yml@v8.0.0
     with:
       python-package: apps/api
       pnpm-dir: .
   audit:
-    uses: welt-studio/standards/.github/workflows/audit.yml@v7.4.0
+    uses: welt-studio/standards/.github/workflows/audit.yml@v8.0.0
     permissions: { contents: read, issues: write }
     with:
       pnpm-dir: .
@@ -575,11 +592,20 @@ vai entre crases (o `doc_markdown` é do `pedantic`, e o `clippy.toml` é cópia
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v7.4.0
+  rev: v8.0.0
   hooks:
     - id: rust-base
       args: [.] # a pasta do Cargo.toml (obrigatória)
 ```
+
+**MSRV** (`rust-version`, a versão mínima do Rust; PO, `2026-12-04`): o app (`publish = false`,
+direto ou pelo `[workspace.package]`) não declara, porque a versão do Rust dele é uma só, a do
+`rust-toolchain.toml`, e um `rust-version` ao lado seria uma segunda declaração que ninguém confere.
+O crate publicado declara: é a promessa a quem usa a biblioteca com outro compilador. O hook
+lê os pacotes do workspace pelo `cargo metadata` (o próprio Cargo resolve os membros, a herança do
+`[workspace.package]` e o `publish`), então precisa do cargo no PATH; o compilador é o da cópia do
+`rust-toolchain.toml`. Também reprova o `rust-version` do `[workspace.package]` que nenhum crate
+publicado declara.
 
 O hook não roda o clippy nem o rustfmt: o projeto roda `cargo fmt --all --check` e
 `cargo clippy --all-targets -- -D warnings` no pre-commit e na CI, com o compilador da cópia.
@@ -617,8 +643,8 @@ docker-compose, workflows e o `.pre-commit-config.yaml` (inclusive o `rev` fixad
 `# frozen: vX.Y.Z`, que ele atualiza junto com o comentário). O preset acrescenta, por regex, o que
 eles não leem: o `version` do `astral-sh/setup-uv` nos workflows, as imagens `ghcr.io/astral-sh/uv` e
 `ghcr.io/pnpm/pnpm` (o GHCR não informa data, então andam pela versão do pacote no PyPI e no npm), o
-`uvx <ferramenta>@<versão>` dos workflows, do `.pre-commit-config.yaml` e do README, o
-`pnpm dlx --package <pacote>@<versão>` do README e os pacotes deste repo pela versão única
+`uvx <ferramenta>@<versão>` e o `pnpm dlx --package <pacote>@<versão>` dos workflows, do
+`.pre-commit-config.yaml` e do README, e os pacotes deste repo pela versão única
 (`vX.Y.Z`). Esses pacotes chegam com o lockfile: o preset roda
 `pnpm install --lockfile-only --ignore-scripts` no PR, o único comando que o runner permite
 (`allowedCommands`), que recalcula o lockfile sem rodar código de pacote.

@@ -130,10 +130,36 @@
   pass_filenames: false
   files: (^\.pre-commit-config\.yaml|package\.json|pnpm-workspace\.yaml)$
 
+# Dois básicos do `pre-commit-hooks` que também são a rede da CI (o commit feito com `--no-verify`),
+# com a opção que os faz olhar o repo inteiro já embutida: com as opções de fábrica, na CI
+# (`--all-files`) eles não olhariam nada. O projeto usa estes, e não os do `pre-commit-hooks`, e a
+# opção não tem como faltar. Arquivo grande de propósito vai no `exclude:` do hook no projeto, com o
+# motivo. O `pre-commit-hooks` vem pelo `uvx` (o uv já é pré-requisito, como no `deptry`), na versão
+# que o Renovate sobe (regex do `uvx` no `renovate/default.json5`).
+#
+# O `check-added-large-files` de fábrica confere só o arquivo adicionado no commit (o stage, vazio
+# na CI); com `--enforce-all`, todo arquivo que recebe. O limite é o da casa, 1.000 KB.
+- id: large-files
+  name: large-files (arquivo grande, padrão da Welt Studio)
+  entry: uvx --from pre-commit-hooks@6.0.0 check-added-large-files --enforce-all --maxkb=1000
+  language: system
+  stages: [pre-commit, pre-push, manual]
+
+# O `check-merge-conflict` de fábrica só procura marcador durante um merge ou rebase em andamento;
+# com `--assume-in-merge`, sempre.
+- id: merge-conflict
+  name: merge-conflict (marcador de conflito, padrão da Welt Studio)
+  entry: uvx --from pre-commit-hooks@6.0.0 check-merge-conflict --assume-in-merge
+  language: system
+  types: [text]
+
 # O padrão Rust na pasta do `Cargo.toml` (obrigatória em `args`; ex.: `args: [.]`, ou
 # `args: [packages/desktop/src-tauri]`): mantém `rustfmt.toml`, `clippy.toml` e
 # `rust-toolchain.toml` iguais aos de `rust/` do `rev` declarado, e confere que a tabela de lints do
 # `Cargo.toml` (`[workspace.lints]` ou `[lints]`) tem cada lint de `rust/lints.toml`, com o mesmo valor.
+# E o MSRV em cada pacote do workspace, pelo `cargo metadata` (o cargo no PATH): o app
+# (`publish = false`) não declara `rust-version` (a versão é a do `rust-toolchain.toml`); o crate
+# publicado declara.
 - id: rust-base
   name: rust-base (padrão Rust da Welt Studio)
   entry: hooks/check_rust.py

@@ -6,17 +6,28 @@ As cópias (`rustfmt.toml`, `clippy.toml` e `rust-toolchain.toml` na pasta) são
 de outro arquivo. Os lints moram no `Cargo.toml`, que o Cargo não deixa herdar de fora: o hook
 confere que a tabela de lints (`[workspace.lints]` num workspace, `[lints]` num crate só) tem cada
 lint de `rust/lints.toml` com o mesmo valor. O projeto pode acrescentar lint, não afrouxar um do
-padrão. Python stdlib, sem dependências.
+padrão.
+
+E o MSRV (`rust-version`, a versão mínima do Rust) em cada pacote do workspace: o app
+(`publish = false`) não declara, porque a versão do Rust dele é uma só, a do `rust-toolchain.toml`;
+o crate publicado declara, porque é a promessa a quem usa a biblioteca com outro compilador. Os
+pacotes vêm do `cargo metadata`: o próprio Cargo resolve os membros (inclusive a dependência por
+`path` dentro do workspace), a herança do `[workspace.package]` e o `publish`. Por isso o hook
+precisa do cargo no PATH. Python stdlib, sem dependências.
 
 Uso: `check_rust.py <pasta>`, com a pasta (relativa à raiz) do `Cargo.toml` (`.` na raiz).
 """
 
+import json
+import os
+import shutil
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
 
 import sync_base
-from parsed import Table, table
+from parsed import Table, items, table
 
 COPIES = ("rustfmt", "clippy", "rust-toolchain")
 HOOK = sync_base.hook_id(COPIES[0])
@@ -42,6 +53,54 @@ def lint_problems(manifest: Table, standard: Table, path: Path) -> list[str]:
     return problems
 
 
+def workspace_packages(manifest_path: Path) -> list[Table] | None:
+    """Os pacotes do workspace, já resolvidos pelo `cargo metadata --no-deps` (`None`, com o motivo
+    no stderr, sem cargo ou quando ele falha)."""
+    cargo = shutil.which("cargo")
+    if cargo is None:
+        sys.stderr.write(
+            f"{HOOK}: cargo não encontrado (o MSRV é conferido pelo `cargo metadata`)\n"
+        )
+        return None
+    command = ["metadata", "--no-deps", "--format-version", "1", "--manifest-path"]
+    result = subprocess.run(  # noqa: S603 - o cargo do PATH, com argumentos do hook
+        [cargo, *command, str(manifest_path)], capture_output=True, text=True, check=False
+    )
+    if result.returncode != 0:
+        sys.stderr.write(f"{HOOK}: cargo metadata falhou: {result.stderr.strip()}\n")
+        return None
+    return [table(package) for package in items(table(json.loads(result.stdout)).get("packages"))]
+
+
+def msrv_problems(packages: list[Table], shared: Table, root: Path) -> list[str]:
+    """O `rust-version` declarado em app ou que falta em crate publicado, nos pacotes do `cargo
+    metadata` (`publish` nulo é qualquer registro; `[]`, nenhum). `shared` é o
+    `[workspace.package]` do `Cargo.toml` em `root`: o `rust-version` dele sem crate publicado que o
+    declare também reprova."""
+    problems: list[str] = []
+    declared_by_published = False
+    for package in sorted(packages, key=lambda package: str(package.get("manifest_path"))):
+        path = Path(os.path.relpath(str(package.get("manifest_path"))))
+        publish = package.get("publish")
+        published = publish is None or bool(items(publish))
+        declared = package.get("rust_version") is not None
+        declared_by_published |= published and declared
+        if published and not declared:
+            problems.append(
+                f"{path}: crate publicado declara `rust-version` (o MSRV de quem usa a biblioteca)"
+            )
+        elif declared and not published:
+            problems.append(
+                f"{path}: app (`publish = false`) sem `rust-version`: a versão do Rust é a do "
+                "`rust-toolchain.toml`"
+            )
+    if "rust-version" in shared and not declared_by_published:
+        problems.append(
+            f"{root}: `[workspace.package]` `rust-version` sem crate publicado que o declare"
+        )
+    return problems
+
+
 def main(args: list[str]) -> int:
     if len(args) != 1:
         sys.stderr.write("uso: check_rust.py <pasta>\n")
@@ -64,7 +123,15 @@ def main(args: list[str]) -> int:
     if found:
         sys.stderr.write(f"{HOOK}: lints fora do padrão Rust da Welt Studio (rust/lints.toml):\n")
         sys.stderr.writelines(f"  - falta {item}\n" for item in found)
-    return 1 if found or any(synced) else 0
+    packages = workspace_packages(manifest_path)
+    if packages is None:
+        return 1
+    shared = table(table(manifest.get("workspace")).get("package"))
+    msrv = msrv_problems(packages, shared, manifest_path)
+    if msrv:
+        sys.stderr.write(f"{HOOK}: MSRV fora do padrão Rust da Welt Studio:\n")
+        sys.stderr.writelines(f"  - {item}\n" for item in msrv)
+    return 1 if found or msrv or any(synced) else 0
 
 
 if __name__ == "__main__":
