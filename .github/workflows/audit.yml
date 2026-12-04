@@ -55,22 +55,23 @@ permissions:
   contents: read
 
 jobs:
-  exceptions:
-    name: Exceções da auditoria
+  # Um job só, com um passo por ferramenta: cada job é cobrado em minutos inteiros, e as auditorias
+  # levam segundos (quatro jobs eram quatro minutos cobrados por menos de um de trabalho). Cada
+  # auditoria roda mesmo depois de outra vermelha (o log mostra tudo que reprova de uma vez), mas só se
+  # o preparo dela (checkout e a instalação da ferramenta) deu certo: uma falha de infraestrutura
+  # aparece uma vez, como ela mesma. O job termina vermelho se qualquer passo falhou.
+  audit:
+    name: Auditoria
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      pnpm: ${{ steps.read.outputs.pnpm }}
-      pip: ${{ steps.read.outputs.pip }}
-      cargo: ${{ steps.read.outputs.cargo }}
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: .audit-exceptions.toml
-          sparse-checkout-cone-mode: false
       # A lista vira os ids de cada ferramenta. Entrada sem motivo, sem validade ou vencida reprova.
-      - id: read
+      - id: exceptions
+        name: Exceções da auditoria
         shell: python
         run: |
           import datetime, os, sys, tomllib
@@ -101,96 +102,98 @@ jobs:
                   output.write(f"{tool}={' '.join(ids)}\n")
           sys.exit(1 if errors else 0)
 
-  pnpm:
-    name: pnpm audit
-    needs: exceptions
-    if: ${{ inputs.pnpm-dir != '' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       # pnpm e Node do `devEngines`. O audit só lê o lockfile e o registry: nada é instalado.
-      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+      - id: pnpm
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && inputs.pnpm-dir != '' }}
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           working-directory: ${{ inputs.pnpm-dir }}
           install: false
       - name: pnpm audit
+        if: ${{ !cancelled() && steps.pnpm.outcome == 'success' }}
         working-directory: ${{ inputs.pnpm-dir }}
         env:
-          IGNORED: ${{ needs.exceptions.outputs.pnpm }}
+          IGNORED: ${{ steps.exceptions.outputs.pnpm }}
         run: |
           args=()
           for id in $IGNORED; do args+=(--ignore "$id"); done
           pnpm audit --audit-level high "${args[@]}"
 
-  pip:
-    name: pip-audit (${{ matrix.package }})
-    needs: exceptions
-    if: ${{ inputs.python-packages != '[]' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        package: ${{ fromJSON(inputs.python-packages) }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - id: uv
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && inputs.python-packages != '[]' }}
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: "0.13.10"
-          working-directory: ${{ matrix.package }}
-      # Audita o lock exportado, sem instalar: nada compila do source, e o próprio pacote (editável,
-      # fora do PyPI) não entra. Todos os grupos e extras: o que roda na CI e no dev conta.
-      - name: pip-audit
-        working-directory: ${{ matrix.package }}
-        env:
-          IGNORED: ${{ needs.exceptions.outputs.pip }}
-          NO_EMIT: ${{ inputs.python-no-emit }}
-        run: |
-          export_args=() audit_args=()
-          for name in $NO_EMIT; do export_args+=(--no-emit-package "$name"); done
-          for id in $IGNORED; do audit_args+=(--ignore-vuln "$id"); done
-          uv export --frozen --all-groups --all-extras --no-emit-project --no-hashes \
-            "${export_args[@]}" --format requirements-txt -o "$RUNNER_TEMP/requirements.txt"
-          uvx pip-audit@2.10.1 --strict --disable-pip --no-deps "${audit_args[@]}" \
-            -r "$RUNNER_TEMP/requirements.txt"
-
-  cargo:
-    name: cargo audit (${{ matrix.dir }})
-    needs: exceptions
-    if: ${{ inputs.cargo-dirs != '[]' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        dir: ${{ fromJSON(inputs.cargo-dirs) }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       # O binário pronto, em segundos: compilar o cargo-audit a cada rodada levava ~40 minutos.
-      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+      - id: cargo
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && inputs.cargo-dirs != '[]' }}
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-audit@0.23.0
-      - name: cargo audit
-        working-directory: ${{ matrix.dir }}
+      # As auditorias por pasta, cada uma de dentro da pasta (com a config de uv do pacote): uma pasta
+      # vermelha não para as outras, e lista que não é JSON reprova (o laço vazio passaria sem auditar
+      # nada). O pip-audit audita o lock exportado, sem instalar: nada compila do source, e o próprio
+      # pacote (editável, fora do PyPI) não entra; todos os grupos e extras, o que roda na CI e no dev.
+      - name: pip-audit e cargo audit
+        if: ${{ !cancelled() && (steps.uv.outcome == 'success' || steps.cargo.outcome == 'success') }}
         env:
-          IGNORED: ${{ needs.exceptions.outputs.cargo }}
+          PIP_READY: ${{ steps.uv.outcome == 'success' }}
+          CARGO_READY: ${{ steps.cargo.outcome == 'success' }}
+          PACKAGES: ${{ inputs.python-packages }}
+          DIRS: ${{ inputs.cargo-dirs }}
+          IGNORED_PIP: ${{ steps.exceptions.outputs.pip }}
+          IGNORED_CARGO: ${{ steps.exceptions.outputs.cargo }}
+          NO_EMIT: ${{ inputs.python-no-emit }}
         run: |
-          args=()
-          for id in $IGNORED; do args+=(--ignore "$id"); done
-          cargo audit --file Cargo.lock --deny yanked "${args[@]}"
+          rc=0
+          # Roda o comando em cada pasta da lista JSON.
+          each() {
+            local tool=$1 list=$2 dirs dir
+            shift 2
+            if ! dirs=$(jq -r 'if type == "array" then .[] else error("not a list") end' <<<"$list"); then
+              echo "::error::$tool: a lista de pastas não é uma lista JSON: $list"
+              rc=1
+              return
+            fi
+            while IFS= read -r dir; do
+              [ -n "$dir" ] || continue # lista vazia: o `<<<` ainda entrega uma linha
+              echo "::group::$tool ($dir)"
+              if (cd "$dir" && "$@"); then
+                echo "::endgroup::"
+              else
+                echo "::endgroup::"
+                echo "::error::$tool reprovou em $dir"
+                rc=1
+              fi
+            done <<<"$dirs"
+          }
+          # Com `&&`: dentro do `if` do `each`, o `set -e` não vale, e um export que falha seguiria.
+          pip_audit() {
+            local requirements
+            requirements=$(mktemp) \
+              && uv export --frozen --all-groups --all-extras --no-emit-project --no-hashes \
+                "${no_emit[@]}" --format requirements-txt -o "$requirements" \
+              && uvx pip-audit@2.10.1 --strict --disable-pip --no-deps "${pip_ignore[@]}" -r "$requirements"
+          }
+          no_emit=() pip_ignore=() cargo_ignore=()
+          for name in $NO_EMIT; do no_emit+=(--no-emit-package "$name"); done
+          for id in $IGNORED_PIP; do pip_ignore+=(--ignore-vuln "$id"); done
+          for id in $IGNORED_CARGO; do cargo_ignore+=(--ignore "$id"); done
+          if [ "$PIP_READY" = true ]; then
+            each pip-audit "$PACKAGES" pip_audit
+          fi
+          if [ "$CARGO_READY" = true ]; then
+            each "cargo audit" "$DIRS" cargo audit --file Cargo.lock --deny yanked "${cargo_ignore[@]}"
+          fi
+          exit "$rc"
 
-  # Rodada agendada vermelha não notifica ninguém: a issue é o aviso, reaberta e comentada a cada
-  # falha nova. No PR, o check vermelho já é o aviso.
+  # Rodada agendada vermelha não notifica ninguém: a issue é o aviso. Ela é aberta (ou reaberta, com
+  # um comentário) quando a auditoria fica vermelha; enquanto continua aberta, as rodadas diárias
+  # seguintes não comentam de novo, para a mesma falha não virar um aviso por dia. No PR, o check
+  # vermelho já é o aviso.
   notify:
     name: Issue da auditoria agendada
-    needs: [exceptions, pnpm, pip, cargo]
+    needs: audit
     if: ${{ failure() && github.event_name == 'schedule' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -204,12 +207,15 @@ jobs:
         run: |
           set -euo pipefail
           TITLE="Security Audit falhou na execução agendada"
-          BODY="A auditoria semanal de dependências terminou vermelha. Os passos que falharam dizem o que mudou.
+          BODY="A auditoria agendada de dependências terminou vermelha. Os passos que falharam dizem o que mudou.
 
           Execução: $RUN_URL"
-          EXISTING="$(gh issue list --state all --search "$TITLE in:title" --limit 1 --json number --jq '.[0].number // empty')"
-          if [ -n "$EXISTING" ]; then
-            gh issue reopen "$EXISTING" 2>/dev/null || true
+          read -r EXISTING STATE < <(gh issue list --state all --search "$TITLE in:title" --limit 1 \
+            --json number,state --jq '.[0] // {} | "\(.number // "") \(.state // "")"')
+          if [ "$STATE" = OPEN ]; then
+            echo "A issue #$EXISTING já está aberta: sem comentário novo."
+          elif [ -n "$EXISTING" ]; then
+            gh issue reopen "$EXISTING"
             gh issue comment "$EXISTING" --body "$BODY"
           else
             gh issue create --title "$TITLE" --body "$BODY"
