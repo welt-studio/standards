@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SKIPPED = {".git", ".venv", "node_modules"}
-UVX = re.compile(r"uvx (?P<name>[A-Za-z0-9_.-]+)@(?P<version>\d+(?:\.\d+)+)")
+UVX = re.compile(r"uvx (?:--from )?(?P<name>[A-Za-z0-9_.-]+)@(?P<version>\d+(?:\.\d+)+)")
 
 
 def documents() -> list[Path]:

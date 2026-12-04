@@ -63,6 +63,17 @@ repos:
         pass_filenames: false
         always_run: true
         args: [.]
+      # Arquivo grande e marcador de conflito no repo inteiro, a rede da CI (`.pre-commit-hooks.yaml`).
+      - id: large-files
+        name: large-files (arquivo grande, padrão da Welt Studio)
+        entry: uvx --from pre-commit-hooks@6.0.0 check-added-large-files --enforce-all --maxkb=1000
+        language: system
+        stages: [pre-commit, pre-push, manual]
+      - id: merge-conflict
+        name: merge-conflict (marcador de conflito, padrão da Welt Studio)
+        entry: uvx --from pre-commit-hooks@6.0.0 check-merge-conflict --assume-in-merge
+        language: system
+        types: [text]
       # Dependências Python do pacote da raiz (os scripts de `hooks/` e as ferramentas do grupo dev).
       - id: deptry
         name: deptry (dependências Python, padrão da Welt Studio)
@@ -244,11 +255,8 @@ repos:
         exclude: (^|/)(tsconfig[^/]*|pyright-base|pyrightconfig)\.json$|^(pyright|tsconfig)/base\.json$
       - id: check-toml
         name: Check TOML syntax
-      - id: check-added-large-files
-        name: Check for large files
-        args: [--maxkb=1000]
-      - id: check-merge-conflict
-        name: Check for merge conflicts
+      # Arquivo grande e marcador de conflito vêm do standards (`large-files` e `merge-conflict`,
+      # acima), com a opção que os faz olhar o repo inteiro na CI.
       - id: detect-private-key
         name: Detect private keys
 

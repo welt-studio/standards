@@ -212,21 +212,31 @@
     },
     {
       // A mesma versão aparece no workflow, no comentário de instalação do `.pre-commit-config.yaml`
-      // e no README: todas sobem juntas, no mesmo PR, e nenhuma fica para trás.
+      // e no README: todas sobem juntas, no mesmo PR, e nenhuma fica para trás. O `--from` é o pacote
+      // que traz outro comando (`uvx --from pre-commit-hooks@X check-merge-conflict`), como nos hooks
+      // `large-files` e `merge-conflict` do `.pre-commit-hooks.yaml` deste repo.
       description: "Ferramentas rodadas fora do lock do projeto: `uvx <nome>@<versão>` nos workflows, no pre-commit e no README.",
+      customType: "regex",
+      managerFilePatterns: [
+        "/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/",
+        "/(^|/)\\.pre-commit-config\\.yaml$/",
+        "/(^|/)\\.pre-commit-hooks\\.yaml$/",
+        "/(^|/)README\\.md$/",
+      ],
+      matchStrings: [
+        "uvx (?:--from )?(?<depName>[A-Za-z0-9_.-]+)@(?<currentValue>\\d+(?:\\.\\d+)+)",
+      ],
+      datasourceTemplate: "pypi",
+    },
+    {
+      // Como o `uvx` acima: a mesma versão no workflow, no pre-commit e no README sobe junta.
+      description: "Ferramentas do npm rodadas fora do lock do projeto: `pnpm dlx --package <nome>@<versão>` nos workflows, no pre-commit e no README.",
       customType: "regex",
       managerFilePatterns: [
         "/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/",
         "/(^|/)\\.pre-commit-config\\.yaml$/",
         "/(^|/)README\\.md$/",
       ],
-      matchStrings: ["uvx (?<depName>[A-Za-z0-9_.-]+)@(?<currentValue>\\d+(?:\\.\\d+)+)"],
-      datasourceTemplate: "pypi",
-    },
-    {
-      description: "Ferramentas do npm rodadas fora do lock do projeto: `pnpm dlx --package <nome>@<versão>` no README.",
-      customType: "regex",
-      managerFilePatterns: ["/(^|/)README\\.md$/"],
       matchStrings: [
         "pnpm dlx --package (?<depName>@?[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?)@(?<currentValue>\\d+(?:\\.\\d+)+)",
       ],
