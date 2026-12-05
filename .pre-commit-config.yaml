@@ -55,6 +55,13 @@ repos:
         language: script
         pass_filenames: false
         always_run: true
+      # A raiz instala o ESLint da declaração do `eslint/package.json`, como os projetos.
+      - id: eslint-version
+        name: eslint-version (versão do ESLint do padrão da Welt Studio)
+        entry: hooks/check_eslint.py
+        language: script
+        pass_filenames: false
+        always_run: true
       # O `.python-version` da raiz é cópia do `python/.python-version`, a única declaração do Python.
       - id: python-base
         name: python-base (padrão Python da Welt Studio)

@@ -105,6 +105,16 @@
   pass_filenames: false
   always_run: true
 
+# O `eslint`, o `@eslint/js` e o `typescript-eslint` que o `pnpm-lock.yaml` instala, na versão dos
+# `peerDependencies` do `eslint/package.json` do `rev` declarado (a única declaração): na raiz, ou na
+# pasta do `pnpm-workspace.yaml` passada em `args` (ex.: `args: [frontend]`).
+- id: eslint-version
+  name: eslint-version (versão do ESLint do padrão da Welt Studio)
+  entry: hooks/check_eslint.py
+  language: script
+  pass_filenames: false
+  always_run: true
+
 # Mantém o `.python-version` da pasta do pacote Python (obrigatória em `args`; ex.: `args: [backend]`,
 # ou `args: [.]`) igual ao `python/.python-version` do `rev` declarado: a versão do Python é uma só,
 # aqui. E reprova a segunda declaração dela: `default_language_version.python` no

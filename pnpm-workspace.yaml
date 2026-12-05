@@ -12,9 +12,8 @@ minimumReleaseAge: 10080
 # Nenhum script de instalação de dependência roda; a instalação só avisa (README, "pnpm").
 minimumReleaseAgeExclude:
   - cross-spawn@7.1.1
-
-overrides:
-  minimatch@>=7.0.0 <11.0.1: ^11.0.1
-  minimatch@>=7.4.0 <=11.0.7: ^11.0.8
+  # Antes do prazo por segurança (PO, 05/12): a 0.2.1 deixa o minimatch, e a 0.2.0 pede o `^10`,
+  # sem versão corrigida. Sai quando ela completar 7 dias (09/12).
+  - eslint-plugin-jsx-a11y-x@0.2.1
 
 strictDepBuilds: false
