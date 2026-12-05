@@ -15,5 +15,8 @@ minimumReleaseAgeExclude:
   # Antes do prazo por segurança (PO, 05/12): a 0.2.1 deixa o minimatch, e a 0.2.0 pede o `^10`,
   # sem versão corrigida. Sai quando ela completar 7 dias (09/12).
   - eslint-plugin-jsx-a11y-x@0.2.1
+  # Antes do prazo por segurança: corrige o GHSA-3924-r96c-gp9w (baixa), que o `pnpm audit` da CI deste
+  # repo reprova. Sai quando completar 7 dias (07/12).
+  - minimatch@11.0.10
 
 strictDepBuilds: false
