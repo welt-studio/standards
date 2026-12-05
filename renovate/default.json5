@@ -94,6 +94,25 @@
       enabled: false,
     },
     {
+      // A versão do ESLint mora só nos `peerDependencies` do `eslint/package.json` deste repo, e o
+      // hook `eslint-version` reprova o projeto que instala outra: proposto no projeto, o PR ficaria
+      // vermelho e levaria junto o agrupado. Ela chega com a versão do standards.
+      description: "ESLint só se propõe no standards; nos projetos ele vem do `rev` do `eslint-version`.",
+      matchDepNames: ["eslint", "@eslint/js", "typescript-eslint"],
+      matchRepositories: ["!welt-studio/standards"],
+      enabled: false,
+    },
+    {
+      // A declaração (`peerDependencies`, exata) e a raiz deste repo sobem juntas: separadas, o
+      // `eslint-version` reprova o PR. O `bump` troca a versão exata pela nova; o padrão dos
+      // `peerDependencies` (`widen`) escreveria uma faixa (`10.16.0 || 10.17.0`).
+      description: "No standards, o ESLint sobe na declaração e na raiz num PR só.",
+      matchRepositories: ["welt-studio/standards"],
+      matchDepNames: ["eslint", "@eslint/js", "typescript-eslint"],
+      rangeStrategy: "bump",
+      groupName: "ESLint",
+    },
+    {
       // O `uv.lock` deste repo e o `uvx pre-commit@` do `standards.yml` (projeto sem pacote Python)
       // têm a mesma versão (`tests/test_tool_versions.py`): separadas, cada PR ficaria vermelho.
       description: "O pre-commit sobe junto no lock e no workflow do standards.",

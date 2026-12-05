@@ -237,9 +237,24 @@ um aviso já reprovaria).
 O pacote exporta só `weltConfig` (com tipos em `index.d.ts`): não há regra solta para reaplicar,
 porque reaplicar pedaço do padrão é montar uma versão parcial dele.
 
-`eslint` (10), `@eslint/js` (10), `typescript` (6), `typescript-eslint` e `prettier` (3) são
-`peerDependencies`: a versão é a do projeto, e o padrão exige essas majors. Os plugins vêm com o
-pacote, em versão fixa — o projeto não declara nem registra nenhum deles.
+`eslint`, `@eslint/js` e `typescript-eslint` são `peerDependencies` em **versão exata**: a
+versão do ESLint é uma só, a deste pacote, e sobe aqui, numa versão do standards, para todos os
+projetos juntos. O projeto declara os três (no `catalog` ou no `package.json`) na mesma versão, e o
+hook `eslint-version` (`hooks/check_eslint.py`) lê o `pnpm-lock.yaml` e reprova a versão instalada
+que divergir, venha de onde vier (na raiz, ou na pasta do `pnpm-workspace.yaml` em `args`):
+
+```yaml
+- repo: https://github.com/welt-studio/standards
+  rev: v8.2.0
+  hooks:
+    - id: eslint-version
+      args: [frontend] # só quando o workspace não está na raiz
+```
+
+Nos projetos, o Renovate não propõe os três: eles chegam com a versão do standards. Aqui, ele sobe a
+declaração e o `package.json` da raiz no mesmo PR (o hook roda também neste repo). `typescript` (6)
+e `prettier` (3) seguem como faixa: a versão é a do projeto, e o padrão exige essas majors. Os
+plugins vêm com o pacote, em versão fixa — o projeto não declara nem registra nenhum deles.
 
 ### Arquitetura do front
 
@@ -641,7 +656,7 @@ O preset é lido do `main`, sem tag: mudar a política aqui vale para todos no m
 | PR separado      | majors, minor do Python (depende de wheel do `torch`), major de Node e pnpm, e o standards: o `rev` dos hooks e os pacotes deste repo (`@welt-studio/eslint-config`, `tsconfig`, `prettier-config` e `vitest-config`) num PR só, com o lockfile, esperando o PO                                                                                                                                                                                                                                                                                                                                                                         |
 | Segurança        | dependência direta (e a indireta do Python com `uv`): o Renovate acha a falha no OSV e abre o PR na rodada diária, fora do calendário e sem a idade mínima, todas num PR só por projeto. Dependência indireta do JavaScript: o `security-fix` do runner roda o `pnpm audit --fix` todo dia e abre o PR, que também faz merge sozinho, pelo auto-merge nativo, com o `ci` verde. Auditoria que falha, regressão em relação à `main` ou `packageManager` fora de `pnpm@X.Y.Z` (ou de versão que não lê `PNPM_CONFIG_`, como o pnpm 10) derrubam o projeto na rodada, sem PR. Os alertas do Dependabot estão desligados: uma ferramenta só |
 | Actions          | fixadas por SHA, com a versão num comentário                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Fora do Renovate | os `overrides` do pnpm, que o `security-fix` cria e remove, e o `rustsec/audit-check`, preso no commit do `main` até sair release em Node 24                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Fora do Renovate | os `overrides` do pnpm, que o `security-fix` cria e remove, e o `rustsec/audit-check`, preso no commit do `main` até sair release em Node 24. Nos projetos, o Python e o ESLint (`eslint`, `@eslint/js`, `typescript-eslint`), que chegam com a versão do standards                                                                                                                                                                                                                                                                                                                                                                     |
 
 Os gerenciadores do Renovate leem sozinhos `package.json` (inclusive `packageManager` e
 `devEngines`), o `catalog` do pnpm, `pyproject.toml` e `uv.lock`, `.python-version`, Dockerfiles,
