@@ -11,7 +11,7 @@ minimumReleaseAge: 10080
 
 # Nenhum script de instalação de dependência roda; a instalação só avisa (README, "pnpm").
 minimumReleaseAgeExclude:
-  - cross-spawn@7.1.0
+  - cross-spawn@7.1.1
 
 overrides:
   minimatch@>=7.0.0 <11.0.1: ^11.0.1
