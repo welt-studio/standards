@@ -35,7 +35,8 @@ VERSION = re.compile(r"v\d+\.\d+\.\d+")
 # o pre-commit escreve (`pre-commit autoupdate`) e a de todos os projetos.
 # A url do standards, nas duas leituras do `.pre-commit-config.yaml` (por regex e por indentação).
 STANDARDS_URL_PATTERN = r"https://github\.com/welt-studio/standards(?:\.git)?"
-REPO_LINE = r"^[ \t]*-[ \t]*repo:[ \t]*" + STANDARDS_URL_PATTERN + r"[ \t]*"
+# A url com ou sem aspas, e a linha com ou sem `\r` (CRLF): como o pre-commit a lê.
+REPO_LINE = r"^[ \t]*-[ \t]*repo:[ \t]*['\"]?" + STANDARDS_URL_PATTERN + r"['\"]?[ \t]*\r?"
 REPO = re.compile(REPO_LINE + r"$", re.MULTILINE)
 ENTRY = re.compile(REPO_LINE + r"\n[ \t]*rev:[ \t]*['\"]?(?P<rev>[^\s'\"#]+)", re.MULTILINE)
 # O pacote (`github:...#<tag>&path:`) e o workflow reutilizável (`.../workflows/x.yml@<tag>`).
@@ -44,7 +45,7 @@ PACKAGE = re.compile(
     r"(?P<ref>[^&\"'\s#]+)"
 )
 MANIFESTS = ("package.json", "pnpm-workspace.yaml")
-# Os hooks que todo projeto declara na entrada do standards, sem opção: a única declaração da
+# Os hooks que todo projeto declara na entrada do standards, só com o `id`: a única declaração da
 # lista (o `--skip` da CI também a lê). Este primeiro, porque sem ele nada daqui roda no commit.
 # O nome do jscpd: o da cópia (`sync_base.BASES`) e o id do hook que o roda.
 JSCPD = "jscpd"
@@ -225,8 +226,9 @@ def stages_problems(lines: list[Line]) -> list[str]:
 
 
 def hook_problems(text: str) -> list[str]:
-    """Os hooks obrigatórios na entrada do standards, sem opção, e em nenhum outro lugar. Nem
-    `args`: no jscpd ele afrouxaria a regra (`--threshold`, `--ignore`)."""
+    """Os hooks obrigatórios na entrada do standards, só com o `id`, e em nenhum outro lugar. Nem
+    `args` (no jscpd afrouxaria a regra: `--threshold`, `--ignore`), nem `name`: uma regra só, sem
+    lista de chave inofensiva para manter."""
     entries = len(REPO.findall(text))
     if entries > 1:
         return []  # a segunda entrada já reprova (`config_problems`); conferir uma delas engana
@@ -246,7 +248,7 @@ def hook_problems(text: str) -> list[str]:
         if hook not in declared
     )
     problems.extend(
-        f"{CONFIG}: required hook `{hook.id}` takes no options (found: "
+        f"{CONFIG}: required hook `{hook.id}` takes no key besides `id` (found: "
         f"{', '.join(f'`{key}`' for key in sorted(hook.keys))})"
         for hook in hooks
         if hook.standards and hook.id in REQUIRED_HOOKS and hook.keys

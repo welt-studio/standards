@@ -81,7 +81,7 @@
 # (`pass_filenames: false`): a cópia que importa é a de uma função que já existe em outro arquivo.
 # Roda em todo commit (`always_run`, menos de um segundo): um `files:` ou `exclude:` no topo do
 # `.pre-commit-config.yaml` vale para todos os hooks e, tirando todo arquivo, o desligaria calado; e
-# as linguagens ficam só no `format` do `jscpd/base.json`. Obrigatório e sem opção, como o
+# as linguagens ficam só no `format` do `jscpd/base.json`. Obrigatório e só com o `id`, como o
 # `jscpd-base` (hook `standards-version`): um `args` acrescentaria flag ao jscpd (`--threshold`).
 - id: jscpd
   name: jscpd (duplicação, padrão da Welt Studio)
@@ -151,7 +151,7 @@
 # todos os hooks, na tag `vX.Y.Z`, e os pacotes (`github:welt-studio/standards#<tag>&path:/<pasta>`
 # nos `package.json` e `pnpm-workspace.yaml` versionados) na mesma tag. E os hooks obrigatórios
 # (`REQUIRED_HOOKS` do `hooks/check_standards.py`: este, `jscpd-base` e `jscpd`) na entrada do
-# standards, sem opção, e em nenhum outro lugar.
+# standards, só com o `id`, e em nenhum outro lugar.
 - id: standards-version
   name: standards-version (versão única do padrão da Welt Studio)
   entry: hooks/check_standards.py

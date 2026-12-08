@@ -154,13 +154,17 @@ def test_missing_required_hook_fails(hook: str) -> None:
         "stages: [manual]",
         "files: ^x$",
         "args: [--threshold, '100']",
+        "name: Duplicação",
     ],
 )
 def test_required_hook_with_own_key_fails(key: str) -> None:
     text = REQUIRED.replace("      - id: jscpd\n", f"      - id: jscpd\n        {key}\n", 1)
     name = key.split(":", maxsplit=1)[0]
     assert check_standards.hook_problems(text) == [
-        f".pre-commit-config.yaml: required hook `jscpd` takes no options (found: `{name}`)"
+        (
+            f".pre-commit-config.yaml: required hook `jscpd` takes no key besides `id` "
+            f"(found: `{name}`)"
+        )
     ]
 
 
@@ -267,7 +271,7 @@ def test_required_hook_in_another_shape_outside_the_entry_fails(item: str) -> No
 def test_required_hook_in_flow_style_with_own_key_fails() -> None:
     text = MINIMAL.replace("      - id: jscpd\n", "      - {id: jscpd, stages: [manual]}\n")
     assert check_standards.hook_problems(text) == [
-        ".pre-commit-config.yaml: required hook `jscpd` takes no options (found: `stages`)"
+        ".pre-commit-config.yaml: required hook `jscpd` takes no key besides `id` (found: `stages`)"
     ]
 
 
@@ -333,7 +337,10 @@ def test_hash_inside_quotes_is_not_a_comment() -> None:
         '      - {id: jscpd, args: ["a #b"], entry: x} # comentário\n',
     )
     assert check_standards.hook_problems(text) == [
-        ".pre-commit-config.yaml: required hook `jscpd` takes no options (found: `args`, `entry`)"
+        (
+            ".pre-commit-config.yaml: required hook `jscpd` takes no key besides `id` "
+            "(found: `args`, `entry`)"
+        )
     ]
 
 
@@ -376,3 +383,22 @@ def test_hooks_only_still_fails(
     monkeypatch.chdir(tmp_path)
     assert check_standards.main(["--hooks-only"]) == 1
     assert expected in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "repo",
+    [
+        "  - repo: 'https://github.com/welt-studio/standards'\n",
+        '  - repo: "https://github.com/welt-studio/standards"\n',
+    ],
+)
+def test_quoted_standards_url_is_the_entry(repo: str) -> None:
+    text = MINIMAL.replace("  - repo: https://github.com/welt-studio/standards\n", repo, 1)
+    assert check_standards.hook_problems(text) == []
+    assert check_standards.config_problems(text) == ([], "v9.0.0")
+
+
+def test_crlf_config_is_read() -> None:
+    text = MINIMAL.replace("\n", "\r\n")
+    assert check_standards.hook_problems(text) == []
+    assert check_standards.config_problems(text) == ([], "v9.0.0")
