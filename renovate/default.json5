@@ -238,13 +238,16 @@
       // A mesma versão aparece no workflow, no comentário de instalação do `.pre-commit-config.yaml`
       // e no README: todas sobem juntas, no mesmo PR, e nenhuma fica para trás. O `--from` é o pacote
       // que traz outro comando (`uvx --from pre-commit-hooks@X check-merge-conflict`), como nos hooks
-      // `large-files` e `merge-conflict` do `.pre-commit-hooks.yaml` deste repo.
-      description: "Ferramentas rodadas fora do lock do projeto: `uvx <nome>@<versão>` nos workflows, no pre-commit e no README.",
+      // `large-files` e `merge-conflict` do `.pre-commit-hooks.yaml` deste repo. O `package.json` traz
+      // os scripts de relatório do jscpd dos projetos (`uvx jscpd@X`), desde que o jscpd saiu do npm
+      // deles (v9.0.0; `docs/PARKING_LOT.md`).
+      description: "Ferramentas rodadas fora do lock do projeto: `uvx <nome>@<versão>` nos workflows, no pre-commit, nos scripts do package.json e no README.",
       customType: "regex",
       managerFilePatterns: [
         "/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/",
         "/(^|/)\\.pre-commit-config\\.yaml$/",
         "/(^|/)\\.pre-commit-hooks\\.yaml$/",
+        "/(^|/)package\\.json$/",
         "/(^|/)README\\.md$/",
       ],
       matchStrings: [
