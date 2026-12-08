@@ -48,16 +48,18 @@ const complexityRules = {
   "max-lines": ["error", { max: 400, skipBlankLines: true, skipComments: true }],
 };
 
-// Relaxamentos dos testes. Tamanho não é defeito: `describe` → `describe` → `it` → callback já são 4
-// níveis, e o `describe` cresce com o número de casos. O resto do padrão continua valendo — em especial as
-// regras com tipo, que pegam `expect(...).rejects` sem `await` (teste que passa sem testar nada).
+// Relaxamentos dos testes. Tamanho não é defeito: `describe` → `describe` → `it` → callback já são
+// 4 níveis, e o `describe` cresce com o número de casos. O resto do padrão continua valendo — em
+// especial as regras com tipo, que pegam `expect(...).rejects` sem `await` (teste que passa sem
+// testar nada).
 const testRelaxedRules = {
   "max-lines-per-function": "off",
   "max-statements": "off",
   "max-nested-callbacks": "off",
   "max-lines": "off",
   // No teste, `"javascript:..."` é a entrada maliciosa que prova a recusa (open redirect, href
-  // perigoso), não uma URL que roda: tirá-la apaga a prova. No código da aplicação a regra continua.
+  // perigoso), não uma URL que roda: tirá-la apaga a prova. No código da aplicação a regra
+  // continua.
   "no-script-url": "off",
 };
 
@@ -347,8 +349,9 @@ const unitTestConfigs = [
       "vitest/expect-expect": ["error", { assertFunctionNames: ["expect", "expect*", "assert"] }],
     },
   },
-  // No projeto 3D, "render" é termo do domínio (`captureRenderLists`). Com "off", só a função chamada
-  // exatamente `render` conta como render; o custo é os helpers `render*` saírem das regras de render.
+  // No projeto 3D, "render" é termo do domínio (`captureRenderLists`). Com "off", só a função
+  // chamada exatamente `render` conta como render; o custo é os helpers `render*` saírem das regras
+  // de render.
   {
     ...testingLibrary.configs["flat/react"],
     files: unitTestFiles,
