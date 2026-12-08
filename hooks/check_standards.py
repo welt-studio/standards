@@ -44,7 +44,9 @@ PACKAGE = re.compile(
 MANIFESTS = ("package.json", "pnpm-workspace.yaml")
 # Os hooks que todo projeto declara na entrada do standards, só com `args`: a única declaração da
 # lista (o `--skip` da CI também a lê). Este primeiro, porque sem ele nada daqui roda no commit.
-REQUIRED_HOOKS = ("standards-version", sync_base.hook_id("jscpd"), "jscpd")
+# O nome do jscpd: o da cópia (`sync_base.BASES`) e o id do hook que o roda.
+JSCPD = "jscpd"
+REQUIRED_HOOKS = (HOOK, sync_base.hook_id(JSCPD), JSCPD)
 # A única chave do hook obrigatório além do `id`.
 ALLOWED_KEYS = frozenset({"args"})
 # Os estágios em que o commit e a CI (`pre-commit run`) rodam; `commit` é o nome antigo.
@@ -106,20 +108,37 @@ class Line:
     content: str
 
 
+def strip_comment(raw: str) -> str:
+    """A linha sem o comentário: o `#` no começo ou depois de espaço, fora de aspas."""
+    quote = ""
+    for index, char in enumerate(raw):
+        if quote:
+            if char == quote:
+                quote = ""
+        elif char in "'\"":
+            quote = char
+        elif char == "#" and (index == 0 or raw[index - 1].isspace()):
+            return raw[:index].rstrip()
+    return raw.rstrip()
+
+
 def meaningful_lines(text: str) -> list[Line]:
     """As linhas com conteúdo, sem as em branco e as só de comentário, e sem comentário no fim."""
-    stripped = (raw.split(" #")[0].rstrip() for raw in text.splitlines())
-    return [
-        Line(len(line) - len(line.lstrip()), line.strip())
-        for line in stripped
-        if line.strip() and not line.strip().startswith("#")
-    ]
+    stripped = (strip_comment(raw) for raw in text.splitlines())
+    return [Line(len(line) - len(line.lstrip()), line.strip()) for line in stripped if line.strip()]
 
 
 def block(lines: list[Line], start: int) -> list[Line]:
-    """As linhas mais indentadas que `lines[start]`, logo depois dela (o conteúdo de um item)."""
+    """O conteúdo de `lines[start]`: as linhas mais indentadas logo depois dela. De uma chave (linha
+    que não é item `-`), também os itens `-` na coluna dela: o YAML aceita a lista de uma chave na
+    indentação da chave, como o `pre-commit sample-config` escreve."""
+    head = lines[start]
+    key = not head.content.startswith("-")
     end = start + 1
-    while end < len(lines) and lines[end].indent > lines[start].indent:
+    while end < len(lines) and (
+        lines[end].indent > head.indent
+        or (key and lines[end].indent == head.indent and lines[end].content.startswith("-"))
+    ):
         end += 1
     return lines[start + 1 : end]
 
@@ -272,7 +291,7 @@ def report(header: str, problems: list[str]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog=HOOK)
-    parser.add_argument("--skip", default="", help="o `skip` do standards.yml, na CI")
+    parser.add_argument("--skip", default="", help="the `skip` input of standards.yml, in the CI")
     skip = parser.parse_args(argv).skip
     if not CONFIG.is_file():
         sys.stderr.write(f"{HOOK}: não existe: {CONFIG}\n")
@@ -285,7 +304,7 @@ def main(argv: list[str] | None = None) -> int:
     if version is not None and paths is not None:
         manifests = {path: Path(path).read_text(encoding="utf-8") for path in paths}
         found += package_problems(manifests, version)
-    report("fora da versão única do standards", found)
+    report("outside the single version of the standards", found)
     return 1 if found or hook_issues or paths is None else 0
 
 

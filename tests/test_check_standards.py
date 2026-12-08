@@ -310,3 +310,25 @@ def test_workflow_runs_files_of_this_repo() -> None:
     paths = re.findall(r"\.standards/([\w./-]+)", workflow)
     assert "hooks/check_standards.py" in paths
     assert [path for path in paths if not (sync_base.ROOT / path).is_file()] == []
+
+
+def test_list_at_the_key_indent_is_read() -> None:
+    """A lista de uma chave na indentação dela, como o `pre-commit sample-config` escreve."""
+    text = (
+        "default_stages:\n- pre-commit\nrepos:\n"
+        "-   repo: https://github.com/welt-studio/standards\n    rev: v9.0.0\n    hooks:\n"
+        "    -   id: standards-version\n    -   id: jscpd-base\n    -   id: jscpd\n"
+        "        args: [.]\n"
+        "-   repo: local\n    hooks:\n    -   id: knip\n        entry: pnpm run knip\n"
+    )
+    assert check_standards.hook_problems(text) == []
+
+
+def test_hash_inside_quotes_is_not_a_comment() -> None:
+    text = MINIMAL.replace(
+        "      - id: jscpd\n        args: [.]\n",
+        '      - {id: jscpd, args: ["a #b"], entry: x} # comentário\n',
+    )
+    assert check_standards.hook_problems(text) == [
+        ".pre-commit-config.yaml: required hook `jscpd` accepts only `args` (found: `entry`)"
+    ]
