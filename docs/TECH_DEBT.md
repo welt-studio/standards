@@ -233,7 +233,8 @@
   `2026-12-08`).
 - **Sugestão**: obrigatório por stack, na mesma lista única: o hook detecta a stack pelos arquivos
   versionados (`pyproject.toml`/`uv.lock`, `pnpm-workspace.yaml`/`package.json`, `Cargo.toml`) e
-  exige os hooks dela, com a regra "só `args`" e "nada fora da entrada" que o jscpd já tem.
+  exige os hooks dela, com a regra "sem opção" e "nada fora da entrada" que o jscpd já tem. Hook
+  com pasta em `args` (`ruff-base`, `rust-base`) pede a chave permitida por hook, não mais nenhuma.
   Conferir nos projetos reais antes (alguns `args` e `pass_filenames` variam por projeto, como o
   `pyright` com fila do strict). Versão major.
 
@@ -244,7 +245,7 @@
 - **Descrição**: a v9.0.0 garante os hooks obrigatórios (`standards-version`, `jscpd-base`,
   `jscpd`) conferindo o `.pre-commit-config.yaml` do projeto, um arquivo que o projeto edita. Por
   isso cada jeito de desligar um hook vira uma trava a mais: `always_run` no `jscpd` (contra
-  `files:`/`exclude:` global), "só `args`" (contra `entry`/`exclude`/`stages`), `default_stages`
+  `files:`/`exclude:` global), "sem opção" (contra `entry`/`exclude`/`stages`/`args`), `default_stages`
   com `pre-commit`, item sem `id` legível. Um jeito novo de desligar (outra chave do topo, outra
   forma de YAML) passa até alguém escrever a trava dele. Achado no `/simplify` da trava do jscpd.
 - **Sugestão**: na CI, rodar os hooks obrigatórios a partir de uma config fixa do próprio

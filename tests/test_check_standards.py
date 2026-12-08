@@ -126,8 +126,6 @@ repos:
       - id: standards-version
       - id: jscpd-base # a cópia
       - id: jscpd
-        args:
-          - frontend
   - repo: local
     hooks:
       - id: knip
@@ -148,12 +146,21 @@ def test_missing_required_hook_fails(hook: str) -> None:
     ]
 
 
-@pytest.mark.parametrize("key", ["entry: 'true'", "exclude: .*", "stages: [manual]", "files: ^x$"])
+@pytest.mark.parametrize(
+    "key",
+    [
+        "entry: 'true'",
+        "exclude: .*",
+        "stages: [manual]",
+        "files: ^x$",
+        "args: [--threshold, '100']",
+    ],
+)
 def test_required_hook_with_own_key_fails(key: str) -> None:
-    text = REQUIRED.replace("        args:\n", f"        {key}\n        args:\n", 1)
+    text = REQUIRED.replace("      - id: jscpd\n", f"      - id: jscpd\n        {key}\n", 1)
     name = key.split(":", maxsplit=1)[0]
     assert check_standards.hook_problems(text) == [
-        f".pre-commit-config.yaml: required hook `jscpd` accepts only `args` (found: `{name}`)"
+        f".pre-commit-config.yaml: required hook `jscpd` takes no options (found: `{name}`)"
     ]
 
 
@@ -168,7 +175,7 @@ def test_required_hook_outside_the_entry_fails() -> None:
 
 
 def test_hooks_of_another_repo_do_not_count_as_the_standards() -> None:
-    text = REQUIRED.replace("      - id: jscpd\n        args:\n          - frontend\n", "", 1)
+    text = REQUIRED.replace("      - id: jscpd\n", "", 1)
     text += "      - id: jscpd\n"
     assert check_standards.hook_problems(text) == [
         ".pre-commit-config.yaml: required hook `jscpd` missing from the standards entry",
@@ -222,7 +229,6 @@ repos:
       - id: standards-version
       - id: jscpd-base
       - id: jscpd
-        args: [.]
 """
 
 
@@ -259,11 +265,9 @@ def test_required_hook_in_another_shape_outside_the_entry_fails(item: str) -> No
 
 
 def test_required_hook_in_flow_style_with_own_key_fails() -> None:
-    text = MINIMAL.replace(
-        "      - id: jscpd\n        args: [.]\n", "      - {id: jscpd, stages: [manual]}\n"
-    )
+    text = MINIMAL.replace("      - id: jscpd\n", "      - {id: jscpd, stages: [manual]}\n")
     assert check_standards.hook_problems(text) == [
-        ".pre-commit-config.yaml: required hook `jscpd` accepts only `args` (found: `stages`)"
+        ".pre-commit-config.yaml: required hook `jscpd` takes no options (found: `stages`)"
     ]
 
 
@@ -318,7 +322,6 @@ def test_list_at_the_key_indent_is_read() -> None:
         "default_stages:\n- pre-commit\nrepos:\n"
         "-   repo: https://github.com/welt-studio/standards\n    rev: v9.0.0\n    hooks:\n"
         "    -   id: standards-version\n    -   id: jscpd-base\n    -   id: jscpd\n"
-        "        args: [.]\n"
         "-   repo: local\n    hooks:\n    -   id: knip\n        entry: pnpm run knip\n"
     )
     assert check_standards.hook_problems(text) == []
@@ -326,11 +329,11 @@ def test_list_at_the_key_indent_is_read() -> None:
 
 def test_hash_inside_quotes_is_not_a_comment() -> None:
     text = MINIMAL.replace(
-        "      - id: jscpd\n        args: [.]\n",
+        "      - id: jscpd\n",
         '      - {id: jscpd, args: ["a #b"], entry: x} # comentário\n',
     )
     assert check_standards.hook_problems(text) == [
-        ".pre-commit-config.yaml: required hook `jscpd` accepts only `args` (found: `entry`)"
+        ".pre-commit-config.yaml: required hook `jscpd` takes no options (found: `args`, `entry`)"
     ]
 
 
@@ -351,7 +354,7 @@ def test_hooks_only_accepts_a_commit_rev_and_skips_the_manifests(
     ("config", "expected"),
     [
         (
-            REQUIRED.replace("      - id: jscpd\n        args:\n          - frontend\n", ""),
+            REQUIRED.replace("      - id: jscpd\n", ""),
             "`jscpd`",
         ),
         (

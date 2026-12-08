@@ -136,7 +136,6 @@ transversal (um helper de `hooks/`, um ignore comum) é uma versão, e não uma 
       - id: standards-version
       - id: jscpd-base
       - id: jscpd
-        args: [.]
       - id: ruff-base
       # ... os hooks de cada padrão (seções abaixo)
   ```
@@ -152,8 +151,8 @@ transversal (um helper de `hooks/`, um ignore comum) é uma versão, e não uma 
 
   E reprova o projeto sem um **hook obrigatório** na entrada do standards: hoje `standards-version`,
   `jscpd-base` e `jscpd` (`REQUIRED_HOOKS` do `hooks/check_standards.py`, a única lista). O hook
-  obrigatório aceita só `args`: um `entry`, `exclude`, `files` ou `stages` próprio o desligaria
-  calado. E não se declara fora da entrada (um `jscpd` local, por exemplo). O hook também reprova o
+  obrigatório não aceita opção: um `entry`, `exclude`, `files` ou `stages` próprio o desligaria
+  calado, e um `args` afrouxaria o jscpd (`--threshold`). E não se declara fora da entrada (um `jscpd` local, por exemplo). O hook também reprova o
   item de hook sem `id` legível (escreva `- id: <hook>`, em bloco) e o `default_stages` do topo sem
   `pre-commit`, que tiraria os obrigatórios do commit e da CI. Como um projeto sem o
   `standards-version` não rodaria nada disso no commit, o `standards.yml` roda o mesmo script na
@@ -866,10 +865,12 @@ aviso de "gerado, não edite": ele fica no
 comentário do bloco do hook no `.pre-commit-config.yaml` do projeto, e o hook desfaz qualquer
 edição da cópia.
 
-O hook `jscpd` roda o jscpd do lockfile do projeto (`pnpm exec`) no repo inteiro, com essa cópia. A
-pasta de onde o pnpm roda vai em `args` (obrigatória): `.` na raiz, `frontend` onde o Node fica em
-`frontend/`. Os dois são obrigatórios (ver "Versão e publicação"): o `standards-version` reprova o
-projeto sem eles, com chave além de `args` ou com um `jscpd` local.
+O hook `jscpd` roda o jscpd no repo inteiro, com essa cópia. O jscpd 5 é um binário (Rust) que sai
+também no PyPI, então ele vem pelo `uvx`, na versão do standards: sem Node nem `package.json`, igual
+em projeto Python, Node e Rust, e o projeto não declara o `jscpd` nas dependências dele. O Renovate
+sobe a versão no standards (regex do `uvx`). Os dois hooks são obrigatórios (ver "Versão e
+publicação"): o `standards-version` reprova o projeto sem eles, com opção (nem `args`) ou com um
+`jscpd` local.
 
 ```yaml
 # .pre-commit-config.yaml
@@ -878,7 +879,6 @@ projeto sem eles, com chave além de `args` ou com um `jscpd` local.
   hooks:
     - id: jscpd-base
     - id: jscpd
-      args: [frontend] # a pasta do pnpm; `.` na raiz
 ```
 
 A `jscpd-v2.0.0` tirou o relatório semântico (`.jscpd-semantic.json`), que rodava um modelo de
@@ -893,7 +893,8 @@ O hook roda sobre o repo inteiro (`pass_filenames: false`: a cópia que importa 
 já existe em outro arquivo) e em todo commit (`always_run`, menos de um segundo nos projetos): um
 `files:` ou `exclude:` no topo do `.pre-commit-config.yaml` vale para todos os hooks, e um que
 tirasse todo arquivo desligaria o jscpd calado. As linguagens ficam só no `format` da cópia. Na subida para a `v9.0.0`,
-o projeto troca o `jscpd` local pelo publicado. Os relatórios de código morto e complexidade
+o projeto troca o `jscpd` local pelo publicado, tira o `jscpd` das dependências e do `skip` da CI, e
+o projeto que ainda não tinha jscpd (o Rust) corrige a duplicação que ele achar. Os relatórios de código morto e complexidade
 (`.jscpd-health.json`) são do projeto, porque os pontos de entrada são fatos dele.
 
 ## pnpm: scripts de instalação das dependências

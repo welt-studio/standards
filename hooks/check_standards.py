@@ -44,13 +44,11 @@ PACKAGE = re.compile(
     r"(?P<ref>[^&\"'\s#]+)"
 )
 MANIFESTS = ("package.json", "pnpm-workspace.yaml")
-# Os hooks que todo projeto declara na entrada do standards, só com `args`: a única declaração da
+# Os hooks que todo projeto declara na entrada do standards, sem opção: a única declaração da
 # lista (o `--skip` da CI também a lê). Este primeiro, porque sem ele nada daqui roda no commit.
 # O nome do jscpd: o da cópia (`sync_base.BASES`) e o id do hook que o roda.
 JSCPD = "jscpd"
 REQUIRED_HOOKS = (HOOK, sync_base.hook_id(JSCPD), JSCPD)
-# A única chave do hook obrigatório além do `id`.
-ALLOWED_KEYS = frozenset({"args"})
 # Os estágios em que o commit e a CI (`pre-commit run`) rodam; `commit` é o nome antigo.
 COMMIT_STAGES = frozenset({"pre-commit", "commit"})
 # A linha que abre uma entrada de `repos:`, com a url.
@@ -227,7 +225,8 @@ def stages_problems(lines: list[Line]) -> list[str]:
 
 
 def hook_problems(text: str) -> list[str]:
-    """Os hooks obrigatórios na entrada do standards, só com `args`, e em nenhum outro lugar."""
+    """Os hooks obrigatórios na entrada do standards, sem opção, e em nenhum outro lugar. Nem
+    `args`: no jscpd ele afrouxaria a regra (`--threshold`, `--ignore`)."""
     entries = len(REPO.findall(text))
     if entries > 1:
         return []  # a segunda entrada já reprova (`config_problems`); conferir uma delas engana
@@ -247,10 +246,10 @@ def hook_problems(text: str) -> list[str]:
         if hook not in declared
     )
     problems.extend(
-        f"{CONFIG}: required hook `{hook.id}` accepts only `args` (found: "
-        f"{', '.join(f'`{key}`' for key in sorted(hook.keys - ALLOWED_KEYS))})"
+        f"{CONFIG}: required hook `{hook.id}` takes no options (found: "
+        f"{', '.join(f'`{key}`' for key in sorted(hook.keys))})"
         for hook in hooks
-        if hook.standards and hook.id in REQUIRED_HOOKS and hook.keys - ALLOWED_KEYS
+        if hook.standards and hook.id in REQUIRED_HOOKS and hook.keys
     )
     problems.extend(
         f"{CONFIG}: required hook `{hook.id}` declared outside the standards entry "

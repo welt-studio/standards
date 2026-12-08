@@ -155,12 +155,12 @@ repos:
         pass_filenames: false
 
   # Duplicação - jscpd no repo inteiro, com a cópia do padrão (`.jscpd.json`), em todo commit, como o
-  # hook publicado (o teste confere).
+  # hook publicado (o teste confere; a versão do `uvx`, `tests/test_tool_versions.py`).
   - repo: local
     hooks:
       - id: jscpd
         name: Duplicação (jscpd)
-        entry: pnpm run duplication
+        entry: uvx jscpd@5.4.3 -c .jscpd.json .
         language: system
         pass_filenames: false
         always_run: true

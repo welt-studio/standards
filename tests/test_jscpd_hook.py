@@ -1,6 +1,8 @@
 """O hook `jscpd` publicado (`.pre-commit-hooks.yaml`) e o local deste repo: os dois rodam em todo
 commit, no repo inteiro, sem filtro de arquivo que os desligue."""
 
+import re
+
 import pytest
 
 from hookfiles import hooks_in, manifest_hooks
@@ -18,4 +20,14 @@ def test_hook_always_runs_on_the_whole_repo(config: str) -> None:
 
 
 def test_published_hook_runs_with_the_root_copy() -> None:
-    assert '-c "$root/.jscpd.json" "$root"' in manifest_hooks()["jscpd"]["entry"]
+    """Do PyPI pelo `uvx`, sem Node: a versão é a única do repo (`tests/test_tool_versions.py`)."""
+    assert re.fullmatch(
+        r"uvx jscpd@\d+\.\d+\.\d+ -c \.jscpd\.json \.", manifest_hooks()["jscpd"]["entry"]
+    )
+
+
+def test_local_hook_is_the_published_one() -> None:
+    """Este repo roda o jscpd como os projetos: o mesmo `entry`."""
+    assert (
+        hooks_in(".pre-commit-config.yaml")["jscpd"]["entry"] == manifest_hooks()["jscpd"]["entry"]
+    )
