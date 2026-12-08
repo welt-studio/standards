@@ -118,6 +118,17 @@
   `2026-11-16`), e o nebulai roda o padrão inteiro no PR. Enquanto isso não acontece, o deploy
   quebrado aparece no próprio deploy, e o PR que o causou está no histórico do Renovate.
 
+### [CI] Condição da versão do workflow repetida em cada passo do `standards.yml`
+
+- [ ] **Severidade**: Baixa · `2026-12-08`
+- **Arquivos**: `.github/workflows/standards.yml`
+- **Descrição**: o checkout do standards e o passo "Hooks obrigatórios do padrão" repetem
+  `steps.workflow-version.outcome == 'success'`. Um passo novo que dependa da pasta `.standards`
+  pode esquecer a condição, e nada reprova: com a versão vazia, ele rodaria sobre o checkout errado.
+  Achado no `/simplify` dos achados do review.
+- **Sugestão**: um teste no molde do `test_workflow_runs_files_of_this_repo` que reprove passo
+  que use `.standards/` sem a condição; ou juntar checagem, checkout e execução num passo só.
+
 ## Arquitetura / Design
 
 ### [Python] Migração para o `python-base`: falta o shapeshifter-studio e os docs de 3 projetos
@@ -225,6 +236,35 @@
   exige os hooks dela, com a regra "só `args`" e "nada fora da entrada" que o jscpd já tem.
   Conferir nos projetos reais antes (alguns `args` e `pass_filenames` variam por projeto, como o
   `pyright` com fila do strict). Versão major.
+
+### [CI] Hooks obrigatórios conferidos pela forma da config, e não rodados de uma config fixa
+
+- [ ] **Severidade**: Média · `2026-12-08`
+- **Arquivos**: `hooks/check_standards.py`, `.github/workflows/standards.yml`, `.pre-commit-hooks.yaml`
+- **Descrição**: a v9.0.0 garante os hooks obrigatórios (`standards-version`, `jscpd-base`,
+  `jscpd`) conferindo o `.pre-commit-config.yaml` do projeto, um arquivo que o projeto edita. Por
+  isso cada jeito de desligar um hook vira uma trava a mais: `always_run` no `jscpd` (contra
+  `files:`/`exclude:` global), "só `args`" (contra `entry`/`exclude`/`stages`), `default_stages`
+  com `pre-commit`, item sem `id` legível. Um jeito novo de desligar (outra chave do topo, outra
+  forma de YAML) passa até alguém escrever a trava dele. Achado no `/simplify` da trava do jscpd.
+- **Sugestão**: na CI, rodar os hooks obrigatórios a partir de uma config fixa do próprio
+  standards, baixada na versão do workflow (ex.: `pre-commit run --config
+.standards/required-hooks.yaml --all-files`), independente da config do projeto. As travas de
+  forma ficam só como aviso no commit local, onde basta conferir que o id está na entrada.
+  Mudança de desenho: decisão do PO.
+
+### [Hooks] Duas leituras do `.pre-commit-config.yaml`, cada hook com a sua
+
+- [ ] **Severidade**: Baixa · `2026-12-08`
+- **Arquivos**: `hooks/check_standards.py` (`meaningful_lines`, `block`, `items`),
+  `hooks/check_python.py` (`declares_python`)
+- **Descrição**: os dois hooks leem o mesmo arquivo linha a linha, com regras próprias de
+  comentário, linha em branco e indentação (stdlib, sem YAML). Uma correção numa leitura (a de `#`
+  dentro de aspas ou a da lista na coluna da chave, feitas no `check_standards.py`) não chega à
+  outra. Achado no `/simplify` da trava do jscpd.
+- **Sugestão**: levar `Line`, `strip_comment`, `meaningful_lines`, `block` e `items` para um
+  módulo comum (ex.: `hooks/precommit_config.py`) e fazer o `declares_python` usá-lo, com os testes
+  de leitura no módulo novo.
 
 ## DX (Developer Experience)
 
