@@ -267,6 +267,22 @@
   módulo comum (ex.: `hooks/precommit_config.py`) e fazer o `declares_python` usá-lo, com os testes
   de leitura no módulo novo.
 
+### [ESLint] `no-unsafe-class-instance-assignment` desligada no padrão inteiro (risco aceito)
+
+- [ ] **Severidade**: Média · `2026-12-08`
+- **Arquivos**: `eslint/index.mjs` (`typescriptRules`)
+- **Descrição**: a regra vem do `strictTypeChecked` e reprova a subclasse cuja base é montada por
+  mixin: a base vira uma interseção, e a regra não a percorre. No shapeshifter-studio caíam 8 casos
+  legítimos de `StandardMaterial` do Babylon, sem saída no código além de cast ou `eslint-disable`.
+  O upstream fechou o caso como "not planned" (typescript-eslint#13214), e a regra não tem opção de
+  exceção. Decisão do PO (`2026-12-08`): desligar no padrão. Na medição do mesmo dia, nos 7 projetos
+  ela não tinha nenhum acerto verdadeiro. O custo é perder em todos os projetos a detecção de objeto
+  ou cast que se passa por instância de classe.
+- **Sugestão**: a cada subida do `typescript-eslint`, conferir a #13214 e o changelog da regra.
+  Religar quando ela percorrer a base por interseção ou ganhar opção de exceção. O caso
+  `eslint/test/fixture/apps/web/src/lib/mixin-base.ts` prova a correção: com a regra religada, ele
+  tem de passar.
+
 ## Performance
 
 ### [CI] O passo dos hooks obrigatórios baixa um Python inteiro em projeto sem pacote Python
