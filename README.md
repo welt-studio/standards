@@ -157,7 +157,9 @@ transversal (um helper de `hooks/`, um ignore comum) é uma versão, e não uma 
   item de hook sem `id` legível (escreva `- id: <hook>`, em bloco) e o `default_stages` do topo sem
   `pre-commit`, que tiraria os obrigatórios do commit e da CI. Como um projeto sem o
   `standards-version` não rodaria nada disso no commit, o `standards.yml` roda o mesmo script na
-  versão do workflow, declarado o hook ou não (ver "CI dos projetos").
+  versão do workflow, declarado o hook ou não (ver "CI dos projetos"). O Standards preflight (pré-teste antes do
+  Release) roda o mesmo script com `--hooks-only`: o `rev` lá é um commit, então ele confere só os
+  hooks obrigatórios e a entrada única, e reprova o projeto que a versão nova reprovaria por eles.
 
 - **Número:** major quando algo que passava passa a reprovar (regra nova ou mais estrita, plugin que
   endurece, conferência nova num hook) e no minor do Python (3.14 → 3.15); minor para o que não

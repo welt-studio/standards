@@ -332,3 +332,44 @@ def test_hash_inside_quotes_is_not_a_comment() -> None:
     assert check_standards.hook_problems(text) == [
         ".pre-commit-config.yaml: required hook `jscpd` accepts only `args` (found: `entry`)"
     ]
+
+
+def test_hooks_only_accepts_a_commit_rev_and_skips_the_manifests(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """O preflight troca o `rev` pelo commit do ref: só os hooks obrigatórios e a entrada única."""
+    git(tmp_path, "init", "-q")
+    write(tmp_path / ".pre-commit-config.yaml", MINIMAL.replace("v9.0.0", "0123abcd" * 5))
+    write(tmp_path / "package.json", PACKAGE % ("0123abcd" * 5))
+    git(tmp_path, "add", ".")
+    monkeypatch.chdir(tmp_path)
+    assert check_standards.main(["--hooks-only"]) == 0
+    assert check_standards.main([]) == 1
+
+
+@pytest.mark.parametrize(
+    ("config", "expected"),
+    [
+        (
+            REQUIRED.replace("      - id: jscpd\n        args:\n          - frontend\n", ""),
+            "`jscpd`",
+        ),
+        (
+            MINIMAL + "  - repo: https://github.com/welt-studio/standards\n    rev: x\n",
+            "uma entrada só",
+        ),
+    ],
+)
+def test_hooks_only_still_fails(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    config: str,
+    expected: str,
+) -> None:
+    git(tmp_path, "init", "-q")
+    write(tmp_path / ".pre-commit-config.yaml", config)
+    git(tmp_path, "add", ".")
+    monkeypatch.chdir(tmp_path)
+    assert check_standards.main(["--hooks-only"]) == 1
+    assert expected in capsys.readouterr().err

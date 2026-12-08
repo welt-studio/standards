@@ -14,7 +14,9 @@ Também reprova a entrada do standards sem um hook obrigatório (`REQUIRED_HOOKS
 com chave além de `args` (um `entry`, `exclude` ou `stages` próprio o desliga calado) e o hook
 obrigatório declarado fora dela (o `jscpd` local de antes). Na CI o `standards.yml` roda este
 script da versão do workflow, com `--skip`, declarado o hook ou não: o hook obrigatório não vai no
-`skip`. Python stdlib, sem dependências.
+`skip`. O preflight de um ref do standards (no `welt-studio/renovate`) roda com `--hooks-only`: o
+`rev` lá é um commit, então fica só a conferência dos hooks obrigatórios e da entrada única.
+Python stdlib, sem dependências.
 """
 
 import argparse
@@ -61,8 +63,9 @@ FLOW_PAIR = re.compile(r"(?P<key>[A-Za-z_][\w-]*)[ \t]*:[ \t]*(?P<value>[^,{}]*)
 WORKFLOWS = PurePosixPath(".github/workflows")
 
 
-def config_problems(text: str) -> tuple[list[str], str | None]:
-    """Os problemas do `.pre-commit-config.yaml` e a versão do projeto (`None` sem uma válida)."""
+def config_problems(text: str, *, tag_rev: bool = True) -> tuple[list[str], str | None]:
+    """Os problemas do `.pre-commit-config.yaml` e a versão do projeto (`None` sem uma válida).
+    `tag_rev=False` aceita `rev` que não é tag (o commit do ref, no preflight)."""
     entries = len(REPO.findall(text))
     revs = [match["rev"] for match in ENTRY.finditer(text)]
     problems: list[str] = []
@@ -76,7 +79,7 @@ def config_problems(text: str) -> tuple[list[str], str | None]:
     problems.extend(
         f"{CONFIG}: `rev: {rev}` na versão única `vX.Y.Z` (a tag por pacote é da numeração antiga)"
         for rev in sorted(set(revs))
-        if not VERSION.fullmatch(rev)
+        if tag_rev and not VERSION.fullmatch(rev)
     )
     version = revs[0] if not problems and revs else None
     return problems, version
@@ -292,14 +295,24 @@ def report(header: str, problems: list[str]) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog=HOOK)
     parser.add_argument("--skip", default="", help="the `skip` input of standards.yml, in the CI")
-    skip = parser.parse_args(argv).skip
+    parser.add_argument(
+        "--hooks-only",
+        action="store_true",
+        help="only the required hooks and the single entry, for a `rev` that is not a tag "
+        "(the preflight of a standards ref)",
+    )
+    args = parser.parse_args(argv)
+    skip, hooks_only = args.skip, args.hooks_only
     if not CONFIG.is_file():
         sys.stderr.write(f"{HOOK}: não existe: {CONFIG}\n")
         return 1
     text = CONFIG.read_text(encoding="utf-8")
     hook_issues = hook_problems(text) + skip_problems(skip)
     report("required hooks of the standards", hook_issues)
-    found, version = config_problems(text)
+    found, version = config_problems(text, tag_rev=not hooks_only)
+    if hooks_only:
+        report("outside the single entry of the standards", found)
+        return 1 if found or hook_issues else 0
     paths = manifest_paths()
     if version is not None and paths is not None:
         manifests = {path: Path(path).read_text(encoding="utf-8") for path in paths}
