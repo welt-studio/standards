@@ -134,6 +134,9 @@ transversal (um helper de `hooks/`, um ignore comum) é uma versão, e não uma 
     rev: v7.0.0
     hooks:
       - id: standards-version
+      - id: jscpd-base
+      - id: jscpd
+        args: [.]
       - id: ruff-base
       # ... os hooks de cada padrão (seções abaixo)
   ```
@@ -146,6 +149,15 @@ transversal (um helper de `hooks/`, um ignore comum) é uma versão, e não uma 
   (`ruff-v2.2.0`, `eslint-v6.1.1`) e o pacote em outra tag: versões misturadas rodariam o código
   compartilhado de `hooks/` de commits diferentes. As tags antigas continuam existindo; passar para a
   versão única é um PR no projeto, à mão (o Renovate não propõe a troca de família).
+
+  E reprova o projeto sem um **hook obrigatório** na entrada do standards: hoje `standards-version`,
+  `jscpd-base` e `jscpd` (`REQUIRED_HOOKS` do `hooks/check_standards.py`, a única lista). O hook
+  obrigatório aceita só `args`: um `entry`, `exclude`, `files` ou `stages` próprio o desligaria
+  calado. E não se declara fora da entrada (um `jscpd` local, por exemplo). O hook também reprova o
+  item de hook sem `id` legível (escreva `- id: <hook>`, em bloco) e o `default_stages` do topo sem
+  `pre-commit`, que tiraria os obrigatórios do commit e da CI. Como um projeto sem o
+  `standards-version` não rodaria nada disso no commit, o `standards.yml` roda o mesmo script na
+  versão do workflow, declarado o hook ou não (ver "CI dos projetos").
 
 - **Número:** major quando algo que passava passa a reprovar (regra nova ou mais estrita, plugin que
   endurece, conferência nova num hook) e no minor do Python (3.14 → 3.15); minor para o que não
@@ -519,7 +531,7 @@ reutilizável, e o projeto a chama na mesma versão do `rev` (o hook `standards-
 
 | Workflow                          | O que roda                                                                                       |
 | --------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `.github/workflows/standards.yml` | os hooks do commit no repo inteiro e o gitleaks no histórico                                     |
+| `.github/workflows/standards.yml` | os hooks do commit no repo inteiro, os hooks obrigatórios e o gitleaks no histórico              |
 | `.github/workflows/audit.yml`     | `pnpm audit` (a partir de `high`), `pip-audit` e `cargo audit` (binário pronto), com as exceções |
 
 Cada projeto tem um `ci.yml` só, sem gatilho no push da `main`: o PR já testou o commit que entra
@@ -529,6 +541,12 @@ Cada projeto tem um `ci.yml` só, sem gatilho no push da `main`: o PR já testou
 falhou ou foi cancelado, e passa quando foram pulados. Todo dia, a rodada agendada roda só a
 auditoria (um job, cerca de um minuto), e a vermelha abre uma issue: vulnerabilidade nova aparece no
 mesmo dia, mesmo sem PR aberto.
+
+Depois dos hooks, o `standards.yml` baixa o standards na versão do próprio workflow
+(`job.workflow_repository` e `job.workflow_sha`) e roda o `hooks/check_standards.py` dela: os hooks
+obrigatórios e a versão única valem mesmo no projeto que tirou o `standards-version` do
+`.pre-commit-config.yaml`. O input `skip` (o `SKIP` do pre-commit) é só para hook que depende da
+máquina: hook obrigatório nele reprova.
 
 ```yaml
 name: CI
@@ -837,7 +855,7 @@ projeto inteiro se formata pelo mesmo hook, nunca por `prettier .` direto:
 `exclude` dele; o `prettier .` lê só o `.gitignore` da pasta de onde roda (não os de subpastas) e
 entraria em `dist/`, artefatos e pastas ignoradas mais abaixo.
 
-## jscpd: `jscpd/` pelo hook `jscpd-base`
+## jscpd: `jscpd/` pelos hooks `jscpd-base` e `jscpd`
 
 O jscpd não herda config de pacote, então o padrão chega como cópia, pelo mesmo `hooks/sync_base.py`: o
 hook `jscpd-base` mantém na raiz do projeto o `.jscpd.json` (a trava). O JSON do jscpd não aceita
@@ -846,12 +864,19 @@ aviso de "gerado, não edite": ele fica no
 comentário do bloco do hook no `.pre-commit-config.yaml` do projeto, e o hook desfaz qualquer
 edição da cópia.
 
+O hook `jscpd` roda o jscpd do lockfile do projeto (`pnpm exec`) no repo inteiro, com essa cópia. A
+pasta de onde o pnpm roda vai em `args` (obrigatória): `.` na raiz, `frontend` onde o Node fica em
+`frontend/`. Os dois são obrigatórios (ver "Versão e publicação"): o `standards-version` reprova o
+projeto sem eles, com chave além de `args` ou com um `jscpd` local.
+
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v7.0.0
+  rev: v9.0.0
   hooks:
     - id: jscpd-base
+    - id: jscpd
+      args: [frontend] # a pasta do pnpm; `.` na raiz
 ```
 
 A `jscpd-v2.0.0` tirou o relatório semântico (`.jscpd-semantic.json`), que rodava um modelo de
@@ -862,12 +887,12 @@ velha e o script que a usava: o hook só mantém o que gera, e não apaga a cóp
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.jscpd.json` (trava) | Python, TS/TSX, JS/JSX e Rust, no repo inteiro; qualquer clone reprova (`exitCode` 1). Fora: o que o git ignora (o jscpd lê o `.gitignore`), migrations, `*.gen.ts`, `vendor/` e `*.min.*`. Linhas de import (TS/JS e Python) não contam: dois arquivos com os mesmos imports não duplicam lógica |
 
-O hook da trava é o mesmo em todo projeto, sobre o repo inteiro (`pass_filenames: false`: a cópia
-que importa é a de uma função que já existe em outro arquivo):
-`pnpm exec jscpd .` na raiz, ou `bash -c 'cd frontend && pnpm exec jscpd -c ../.jscpd.json ..'` onde
-o Node fica em `frontend/`. A versão do jscpd é a do lockfile do projeto. Os relatórios de código
-morto e complexidade (`.jscpd-health.json`) são do projeto, porque os pontos de entrada são fatos
-dele.
+O hook roda sobre o repo inteiro (`pass_filenames: false`: a cópia que importa é a de uma função que
+já existe em outro arquivo) e em todo commit (`always_run`, menos de um segundo nos projetos): um
+`files:` ou `exclude:` no topo do `.pre-commit-config.yaml` vale para todos os hooks, e um que
+tirasse todo arquivo desligaria o jscpd calado. As linguagens ficam só no `format` da cópia. Na subida para a `v9.0.0`,
+o projeto troca o `jscpd` local pelo publicado. Os relatórios de código morto e complexidade
+(`.jscpd-health.json`) são do projeto, porque os pontos de entrada são fatos dele.
 
 ## pnpm: scripts de instalação das dependências
 

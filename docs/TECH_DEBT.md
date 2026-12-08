@@ -209,6 +209,23 @@
   compilado reprovando só a regra que veio de `node_modules`, pelo mapa de origem, sem exigir que o
   nosso CSS mude.
 
+### [pre-commit] Só o jscpd é hook obrigatório: os outros padrões dependem de o projeto declarar
+
+- [ ] **Severidade**: Média · `2026-12-08`
+- **Arquivos**: `hooks/check_standards.py` (`REQUIRED_HOOKS`)
+- **Descrição**: a v9.0.0 tornou obrigatórios `standards-version`, `jscpd-base` e `jscpd`: o
+  `standards-version` (e a CI, na versão do workflow) reprova o projeto sem eles. Os outros hooks do
+  padrão (`ruff-base`, `pyright-base`, `ruff`, `pyright`, `pytest-base`, `python-base`, `deptry`
+  com Python; `prettier-base`, `pnpm-base`, `eslint-version` com Node; `rust-base` com Rust;
+  `large-files`, `merge-conflict`) continuam só no README: um projeto que não os declara passa no
+  commit e no `ci` sem acusar nada. Ficou fora da trava do jscpd por escopo (decisão do PO,
+  `2026-12-08`).
+- **Sugestão**: obrigatório por stack, na mesma lista única: o hook detecta a stack pelos arquivos
+  versionados (`pyproject.toml`/`uv.lock`, `pnpm-workspace.yaml`/`package.json`, `Cargo.toml`) e
+  exige os hooks dela, com a regra "só `args`" e "nada fora da entrada" que o jscpd já tem.
+  Conferir nos projetos reais antes (alguns `args` e `pass_filenames` variam por projeto, como o
+  `pyright` com fila do strict). Versão major.
+
 ## DX (Developer Experience)
 
 ### [ESLint] Resolver do TypeScript ignora os `tsconfig` quando o `cwd` do ESLint difere do processo
@@ -246,15 +263,17 @@
 
 ### [Hooks] Mensagens de erro dos hooks Python em português
 
-- [ ] **Severidade**: Baixa · `2026-11-05`
-- **Arquivos**: `hooks/check_pyright.py`, `hooks/check_pnpm.py`, `hooks/check_pytest.py`, `hooks/check_python.py`, `hooks/dockerfiles.py`,
-  `hooks/sync_base.py`, `hooks/pyproject.py`
+- [ ] **Severidade**: Baixa · `2026-11-05` (atualizado `2026-12-08`)
+- **Arquivos**: todos os `hooks/*.py` que escrevem no stderr/stdout (`check_*.py`, `dockerfiles.py`,
+  `sync_base.py`, `pyproject.py`, `repo.py`, `jsonc.py`, `workflows.py`, `run_python_tool.py`)
 - **Descrição**: o que os hooks escrevem no stderr/stdout (`não existe`, `não é JSON válido`, `é
 regra, e regra vem da base`, `restaurado a partir do padrão`…) está em português, e a regra é
   mensagem de erro e log em inglês (comentário e docstring podem ficar em português). Achado no
-  review do `check_pyright.py`; traduzir só o hook novo deixaria o repo misturado, então ficou
-  registrado (decisão do PO, `2026-11-05`). Traduzir muda o que os projetos veem no terminal e as
-  asserções dos testes que conferem as mensagens.
+  review do `check_pyright.py` (decisão do PO, `2026-11-05`: registrar e traduzir tudo junto).
+  Desde a trava do jscpd (v9.0.0), o `check_standards.py` já está misturado: as mensagens dos
+  hooks obrigatórios saem em inglês, e as da versão única, em português, na mesma saída (decisão do
+  PO, `2026-12-08`: mensagem nova já sai em inglês, e a mistura fica até a tradução). Traduzir
+  muda o que os projetos veem no terminal e as asserções dos testes que conferem as mensagens.
 - **Sugestão**: traduzir as mensagens de todos os hooks numa mudança só, junto com os testes, e
-  publicar numa tag nova de cada hook afetado (`pyright-base`, `pnpm-base`, `pytest-base` e os
-  `*-base` do `sync_base.py`).
+  publicar numa versão nova do standards (versão única `vX.Y.Z`; texto de mensagem não muda o que
+  reprova, então é patch).
