@@ -79,6 +79,8 @@ const EXPECTED = {
   "apps/web/src/lib/void-value.ts": ["@typescript-eslint/no-confusing-void-expression"],
   "apps/web/src/lib/unbound.test.ts": ["vitest/unbound-method"],
   "apps/web/src/lib/no-expect.test.ts": ["vitest/expect-expect"],
+  "apps/web/src/lib/script-url.ts": ["no-script-url"],
+  "apps/web/src/lib/render-naming.test.ts": ["testing-library/render-result-naming-convention"],
 };
 
 // Arquivo que o `.gitignore` do fixture ignora, criado depois do `git add` (versionado aqui, ele

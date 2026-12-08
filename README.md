@@ -88,7 +88,7 @@ repos:
 
   ```yaml
   - repo: https://github.com/welt-studio/standards
-    rev: v9.0.0
+    rev: v9.0.1
     hooks:
       - id: large-files
         exclude: (^|/)pdf\.worker\.min\.mjs$ # o motivo
@@ -131,7 +131,7 @@ transversal (um helper de `hooks/`, um ignore comum) é uma versão, e não uma 
 
   ```yaml
   - repo: https://github.com/welt-studio/standards
-    rev: v9.0.0
+    rev: v9.0.1
     hooks:
       - id: standards-version
       - id: jscpd-base
@@ -141,7 +141,7 @@ transversal (um helper de `hooks/`, um ignore comum) é uma versão, e não uma 
   ```
 
   ```json
-  "@welt-studio/eslint-config": "github:welt-studio/standards#v9.0.0&path:/eslint"
+  "@welt-studio/eslint-config": "github:welt-studio/standards#v9.0.1&path:/eslint"
   ```
 
   O hook `standards-version` reprova a segunda entrada, a tag por pacote da numeração antiga
@@ -187,7 +187,7 @@ Pacote em `eslint/`, instalado por tag do git (o repositório é público, entã
 precisa de token: máquina, CI e build Docker baixam como qualquer pacote):
 
 ```json
-"@welt-studio/eslint-config": "github:welt-studio/standards#v9.0.0&path:/eslint"
+"@welt-studio/eslint-config": "github:welt-studio/standards#v9.0.1&path:/eslint"
 ```
 
 A v5 quebra o CSS da v4: o `main.tsx` importa só o `./index.css`, e o CSS de pacote (as fontes do
@@ -229,7 +229,7 @@ recebem o padrão inteiro menos as regras que exigem tipo, com os globais do Nod
 
 | Bloco                                                            | O que pega                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `typescript-eslint` `strictTypeChecked` + `stylisticTypeChecked` | promise sem `await`/`catch`, `async` onde se espera retorno síncrono, `any` vazando, condição sempre verdadeira                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `typescript-eslint` `strictTypeChecked` + `stylisticTypeChecked` | promise sem `await`/`catch`, `async` onde se espera retorno síncrono, `any` vazando, condição sempre verdadeira; sem o `no-unsafe-class-instance-assignment`, que não segue a herança por mixin (o `StandardMaterial` do Babylon)                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `@eslint-react/eslint-plugin` (`recommended-type-checked`)       | key ausente ou instável, contexto recriado a cada render, API do React usada errado (substitui o `eslint-plugin-react`, parado no ESLint 9). As regras que repetem as do plugin de hooks ficam só lá                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `eslint-plugin-react-hooks` (`recommended-latest`)               | regras dos hooks e do React Compiler                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `eslint-plugin-jsx-a11y-x` (`recommended`)                       | acessibilidade (fork do `jsx-a11y` que suporta ESLint 10)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -242,7 +242,7 @@ recebem o padrão inteiro menos as regras que exigem tipo, com os globais do Nod
 | Imports (`eslint-plugin-import-x`)                               | ciclo de import (resolvendo os aliases do `tsconfig`), import duplicado, import de si mesmo, caminho com segmento inútil e a ordem (biblioteca padrão, pacotes, código do projeto, um grupo por bloco, como o `I` do Ruff). Os aliases resolvem pelos `tsconfig.json` versionados no git a partir do `tsconfigRootDir`, um por app num monorepo; um `tsconfig.json` ainda sem `git add` fica invisível, e os imports por alias dele passam sem `no-cycle` e sem arquitetura até ser versionado                                                                                                                                                         |
 | O que o git ignora                                               | todo arquivo que o git ignora (`.gitignore` de qualquer pasta, `.git/info/exclude`) fica fora do lint, consultado no próprio git a partir do `tsconfigRootDir`: o lint local vê o mesmo que a CI. O que está no git e não é nosso (saída de gerador, como o `routeTree.gen.ts` do TanStack Router e as migrations, e código de terceiros, em `vendor/` ou minificado) também fica fora, pela lista comum de ignores do padrão (ver "Ignores comuns"). O `ignores` do projeto fica só para o que está no git e não deve ser lintado (código gerado ou de terceiros versionado)                                                                          |
 | Comentários                                                      | espaço depois de `//`, frase em maiúscula (menos quando começa com nome de código, como `hydrateRoot`), nenhum `TODO:`/`FIXME`/`HACK:` no código (vão para o débito técnico, parking lot ou roadmap)                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Testes (`*.test.ts(x)` ao lado do código, `e2e/`)                | sem limites de tamanho; o resto do padrão vale. Nos unitários, `@vitest/eslint-plugin` (`it.only` esquecido, teste sem `expect`, `expect` condicional), `eslint-plugin-testing-library` (query certa, sem `container`) e `eslint-plugin-jest-dom` (matcher no lugar de comparar booleano)                                                                                                                                                                                                                                                                                                                                                              |
+| Testes (`*.test.ts(x)` ao lado do código, `e2e/`)                | sem limites de tamanho e com o literal `javascript:` liberado (é a entrada que o teste prova recusar); o resto do padrão vale. Nos unitários, `@vitest/eslint-plugin` (`it.only` esquecido, teste sem `expect`, `expect` condicional), `eslint-plugin-testing-library` (query certa, sem `container`; só a função chamada exatamente `render` conta como render, não toda função com "render" no nome) e `eslint-plugin-jest-dom` (matcher no lugar de comparar booleano)                                                                                                                                                                              |
 | Prettier (`eslint-plugin-prettier`)                              | formatação como regra, por último, com a config do projeto (o `@welt-studio/prettier-config`); `curly` religado depois dele                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 **Não há aviso:** toda regra é erro ou está desligada (os projetos rodam com `--max-warnings=0`, e
@@ -259,7 +259,7 @@ que divergir, venha de onde vier (na raiz, ou na pasta do `pnpm-workspace.yaml` 
 
 ```yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v9.0.0
+  rev: v9.0.1
   hooks:
     - id: eslint-version
       args: [frontend] # só quando o workspace não está na raiz
@@ -388,7 +388,7 @@ mantém o `.python-version` da pasta do pacote Python igual a ele, como o `ruff-
 
 ```yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v9.0.0
+  rev: v9.0.1
   hooks:
     - id: python-base
       args: [backend] # a pasta do pacote Python (obrigatória; `.` na raiz)
@@ -460,7 +460,7 @@ cópia, mantida por um hook de pre-commit deste repo (`hooks/check_ruff.py`, que
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v9.0.0
+  rev: v9.0.1
   hooks:
     - id: ruff-base
     - id: ruff
@@ -566,12 +566,12 @@ concurrency:
 jobs:
   standards:
     if: ${{ github.event_name != 'schedule' }}
-    uses: welt-studio/standards/.github/workflows/standards.yml@v9.0.0
+    uses: welt-studio/standards/.github/workflows/standards.yml@v9.0.1
     with:
       python-package: apps/api
       pnpm-dir: .
   audit:
-    uses: welt-studio/standards/.github/workflows/audit.yml@v9.0.0
+    uses: welt-studio/standards/.github/workflows/audit.yml@v9.0.1
     permissions: { contents: read, issues: write }
     with:
       pnpm-dir: .
@@ -633,7 +633,7 @@ vai entre crases (o `doc_markdown` é do `pedantic`, e o `clippy.toml` é cópia
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v9.0.0
+  rev: v9.0.1
   hooks:
     - id: rust-base
       args: [.] # a pasta do Cargo.toml (obrigatória)
@@ -727,7 +727,7 @@ cast nem ignore para compensar tipo de lib.
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v9.0.0
+  rev: v9.0.1
   hooks:
     - id: pyright-base
     - id: pyright
@@ -793,7 +793,7 @@ No comichub, a troca levou o Pyright de 2374 para 1476 erros (2026-10-26).
 Pacote em `tsconfig/`, instalado por tag do git como o do ESLint:
 
 ```json
-"@welt-studio/tsconfig": "github:welt-studio/standards#v9.0.0&path:/tsconfig"
+"@welt-studio/tsconfig": "github:welt-studio/standards#v9.0.1&path:/tsconfig"
 ```
 
 ```jsonc
@@ -826,7 +826,7 @@ projeto, que não tem `.prettierrc`:
 ```json
 "prettier": "@welt-studio/prettier-config",
 "devDependencies": {
-  "@welt-studio/prettier-config": "github:welt-studio/standards#v9.0.0&path:/prettier"
+  "@welt-studio/prettier-config": "github:welt-studio/standards#v9.0.1&path:/prettier"
 }
 ```
 
@@ -844,7 +844,7 @@ Projeto em que o Prettier roda de dentro de uma pasta passa a pasta em `args`:
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v9.0.0
+  rev: v9.0.1
   hooks:
     - id: prettier-base
       args: [frontend] # só onde o Prettier roda de `frontend/`
@@ -876,7 +876,7 @@ publicação"): o `standards-version` reprova o projeto sem eles, com chave alé
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v9.0.0
+  rev: v9.0.1
   hooks:
     - id: jscpd-base
     - id: jscpd
@@ -934,7 +934,7 @@ o `onFail: "download"` evita isso, porque o pnpm troca de versão sozinho.
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v9.0.0
+  rev: v9.0.1
   hooks:
     - id: pnpm-base
       args: [frontend] # só onde o pnpm-workspace.yaml não está na raiz
@@ -965,7 +965,7 @@ cópia: o projeto é dono do `[tool.pytest.ini_options]` e do `[tool.coverage]`,
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v9.0.0
+  rev: v9.0.1
   hooks:
     - id: pytest-base
       args: [backend] # a pasta do pacote Python, quando o pyproject.toml não está na raiz
@@ -1055,7 +1055,7 @@ o Renovate sobe) e o hook:
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v9.0.0
+  rev: v9.0.1
   hooks:
     - id: deptry
       args: [backend] # a pasta do pacote Python (obrigatória; `.` quando o pyproject.toml é o da raiz)
