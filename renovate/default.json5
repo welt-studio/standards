@@ -13,16 +13,18 @@
     "group:allNonMajor",
   ],
 
-  // Uma rodada por semana, na madrugada de segunda (decisão do PO, 2026-11-18: a mensal deixava os
-  // projetos até 5 semanas atrás, e a diária custava cerca de 4x mais minutos de CI). O runner roda
-  // todo dia às 03:00, e só na segunda ele abre PR de atualização comum. Correção de vulnerabilidade
+  // Uma rodada por semana, na segunda (decisão do PO, 2026-11-18: a mensal deixava os projetos até 5
+  // semanas atrás, e a diária custava cerca de 4x mais minutos de CI). O runner roda todo dia, e só
+  // na segunda ele abre PR de atualização comum. A janela é a segunda inteira, não a madrugada: o
+  // cron pede 03:00, mas o GitHub tem iniciado a rodada agendada entre 10h e 15h, e com a janela de
+  // 0h a 6h nenhuma rodada caiu nela desde 2026-11-18 (decisão do PO, 2026-12-08). Correção de vulnerabilidade
   // não espera o calendário: o `vulnerabilityAlerts` (abaixo) abre o PR na rodada seguinte, sem a
   // idade mínima, que é o padrão do Renovate para ela.
   timezone: "America/Sao_Paulo",
-  schedule: ["* 0-6 * * 1"],
+  schedule: ["* * * * 1"],
   lockFileMaintenance: {
     enabled: true,
-    schedule: ["* 0-6 * * 1"],
+    schedule: ["* * * * 1"],
     automerge: true,
   },
 
