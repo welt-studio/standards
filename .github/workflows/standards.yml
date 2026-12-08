@@ -30,7 +30,7 @@ on:
         type: string
         default: ""
       skip:
-        description: "Hooks que a CI não roda (`SKIP` do pre-commit), separados por vírgula: só hook que depende da máquina"
+        description: "Hooks que a CI não roda (`SKIP` do pre-commit), separados por vírgula: só hook que depende da máquina; hook obrigatório reprova"
         required: false
         type: string
         default: ""
@@ -84,6 +84,38 @@ jobs:
           fi
       - name: Hooks do padrão
         run: $PRE_COMMIT run --all-files --show-diff-on-failure
+        env:
+          SKIP: ${{ inputs.skip }}
+      # Os hooks obrigatórios e a versão única (hook `standards-version`), rodados do standards na
+      # versão deste workflow, declarado o hook no projeto ou não, e o `skip` sem hook obrigatório.
+      # Depois dos hooks: a pasta baixada não é do projeto, e o jscpd do repo inteiro a leria. Sem a
+      # versão do workflow (`job.workflow_*` vazio), o checkout cairia no repo do projeto: reprova com
+      # o motivo, em vez de um erro de arquivo que não existe.
+      - name: Versão deste workflow
+        id: workflow-version
+        if: ${{ !cancelled() }}
+        env:
+          WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
+          WORKFLOW_SHA: ${{ job.workflow_sha }}
+        run: |
+          if [ -z "$WORKFLOW_REPOSITORY" ] || [ -z "$WORKFLOW_SHA" ]; then
+            echo "::error::job.workflow_repository or job.workflow_sha is empty: cannot fetch the standards of this workflow"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ !cancelled() && steps.workflow-version.outcome == 'success' }}
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .standards
+          persist-credentials: false
+          # Só o que o passo seguinte lê: o script (e os módulos dele) e o `.python-version`.
+          sparse-checkout: |
+            hooks
+            python
+      - name: Hooks obrigatórios do padrão
+        if: ${{ !cancelled() && steps.workflow-version.outcome == 'success' }}
+        run: uv run --no-project --python "$(cat .standards/python/.python-version)" .standards/hooks/check_standards.py --skip "$SKIP"
         env:
           SKIP: ${{ inputs.skip }}
       # O gitleaks dos hooks só varre o stage, vazio na CI: é este passo que pega o segredo de um

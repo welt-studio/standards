@@ -118,6 +118,17 @@
   `2026-11-16`), e o nebulai roda o padrão inteiro no PR. Enquanto isso não acontece, o deploy
   quebrado aparece no próprio deploy, e o PR que o causou está no histórico do Renovate.
 
+### [CI] Condição da versão do workflow repetida em cada passo do `standards.yml`
+
+- [ ] **Severidade**: Baixa · `2026-12-08`
+- **Arquivos**: `.github/workflows/standards.yml`
+- **Descrição**: o checkout do standards e o passo "Hooks obrigatórios do padrão" repetem
+  `steps.workflow-version.outcome == 'success'`. Um passo novo que dependa da pasta `.standards`
+  pode esquecer a condição, e nada reprova: com a versão vazia, ele rodaria sobre o checkout errado.
+  Achado no `/simplify` dos achados do review.
+- **Sugestão**: um teste no molde do `test_workflow_runs_files_of_this_repo` que reprove passo
+  que use `.standards/` sem a condição; ou juntar checagem, checkout e execução num passo só.
+
 ## Arquitetura / Design
 
 ### [Python] Migração para o `python-base`: falta o shapeshifter-studio e os docs de 3 projetos
@@ -209,6 +220,62 @@
   compilado reprovando só a regra que veio de `node_modules`, pelo mapa de origem, sem exigir que o
   nosso CSS mude.
 
+### [pre-commit] Só o jscpd é hook obrigatório: os outros padrões dependem de o projeto declarar
+
+- [ ] **Severidade**: Média · `2026-12-08`
+- **Arquivos**: `hooks/check_standards.py` (`REQUIRED_HOOKS`)
+- **Descrição**: a v9.0.0 tornou obrigatórios `standards-version`, `jscpd-base` e `jscpd`: o
+  `standards-version` (e a CI, na versão do workflow) reprova o projeto sem eles. Os outros hooks do
+  padrão (`ruff-base`, `pyright-base`, `ruff`, `pyright`, `pytest-base`, `python-base`, `deptry`
+  com Python; `prettier-base`, `pnpm-base`, `eslint-version` com Node; `rust-base` com Rust;
+  `large-files`, `merge-conflict`) continuam só no README: um projeto que não os declara passa no
+  commit e no `ci` sem acusar nada. Ficou fora da trava do jscpd por escopo (decisão do PO,
+  `2026-12-08`).
+- **Sugestão**: obrigatório por stack, na mesma lista única: o hook detecta a stack pelos arquivos
+  versionados (`pyproject.toml`/`uv.lock`, `pnpm-workspace.yaml`/`package.json`, `Cargo.toml`) e
+  exige os hooks dela, com a regra "sem opção" e "nada fora da entrada" que o jscpd já tem. Hook
+  com pasta em `args` (`ruff-base`, `rust-base`) pede a chave permitida por hook, não mais nenhuma.
+  Conferir nos projetos reais antes (alguns `args` e `pass_filenames` variam por projeto, como o
+  `pyright` com fila do strict). Versão major.
+
+### [CI] Hooks obrigatórios conferidos pela forma da config, e não rodados de uma config fixa
+
+- [ ] **Severidade**: Média · `2026-12-08`
+- **Arquivos**: `hooks/check_standards.py`, `.github/workflows/standards.yml`, `.pre-commit-hooks.yaml`
+- **Descrição**: a v9.0.0 garante os hooks obrigatórios (`standards-version`, `jscpd-base`,
+  `jscpd`) conferindo o `.pre-commit-config.yaml` do projeto, um arquivo que o projeto edita. Por
+  isso cada jeito de desligar um hook vira uma trava a mais: `always_run` no `jscpd` (contra
+  `files:`/`exclude:` global), "sem opção" (contra `entry`/`exclude`/`stages`/`args`), `default_stages`
+  com `pre-commit`, item sem `id` legível. Um jeito novo de desligar (outra chave do topo, outra
+  forma de YAML) passa até alguém escrever a trava dele. Achado no `/simplify` da trava do jscpd.
+- **Sugestão**: na CI, rodar os hooks obrigatórios a partir de uma config fixa do próprio
+  standards, baixada na versão do workflow (ex.: `pre-commit run --config
+.standards/required-hooks.yaml --all-files`), independente da config do projeto. As travas de
+  forma ficam só como aviso no commit local, onde basta conferir que o id está na entrada.
+  Mudança de desenho: decisão do PO.
+
+### [Hooks] Duas leituras do `.pre-commit-config.yaml`, cada hook com a sua
+
+- [ ] **Severidade**: Baixa · `2026-12-08`
+- **Arquivos**: `hooks/check_standards.py` (`meaningful_lines`, `block`, `items`),
+  `hooks/check_python.py` (`declares_python`)
+- **Descrição**: os dois hooks leem o mesmo arquivo linha a linha, com regras próprias de
+  comentário, linha em branco e indentação (stdlib, sem YAML). Uma correção numa leitura (a de `#`
+  dentro de aspas ou a da lista na coluna da chave, feitas no `check_standards.py`) não chega à
+  outra. Achado no `/simplify` da trava do jscpd.
+- **Sugestão**: levar `Line`, `strip_comment`, `meaningful_lines`, `block` e `items` para um
+  módulo comum (ex.: `hooks/precommit_config.py`) e fazer o `declares_python` usá-lo, com os testes
+  de leitura no módulo novo.
+
+## Performance
+
+### [CI] O passo dos hooks obrigatórios baixa um Python inteiro em projeto sem pacote Python
+
+- [ ] **Severidade**: Baixa · `2026-12-08`
+- **Arquivos**: `.github/workflows/standards.yml`, `.github/workflows/standards-preflight.yml` (no `welt-studio/renovate`)
+- **Descrição**: o passo roda `uv run --no-project --python "$(cat .standards/python/.python-version)"`. Em projeto sem `python-package` (os Rust, por exemplo), o setup-uv não instalou esse Python, e o uv baixa um CPython inteiro em cada rodada, para um script só de stdlib que roda em menos de um segundo. Custa segundos de CI por job, em todo projeto sem pacote Python e em cada projeto do preflight. Achado do `/simplify` da trava do jscpd.
+- **Sugestão**: conferir se o `check_standards.py` (e o que ele importa) roda no `python3` do runner e, se rodar, usar ele, com um teste que trave a sintaxe mínima; senão, ligar o cache do setup-uv para os Pythons que o uv gerencia.
+
 ## DX (Developer Experience)
 
 ### [ESLint] Resolver do TypeScript ignora os `tsconfig` quando o `cwd` do ESLint difere do processo
@@ -246,15 +313,17 @@
 
 ### [Hooks] Mensagens de erro dos hooks Python em português
 
-- [ ] **Severidade**: Baixa · `2026-11-05`
-- **Arquivos**: `hooks/check_pyright.py`, `hooks/check_pnpm.py`, `hooks/check_pytest.py`, `hooks/check_python.py`, `hooks/dockerfiles.py`,
-  `hooks/sync_base.py`, `hooks/pyproject.py`
+- [ ] **Severidade**: Baixa · `2026-11-05` (atualizado `2026-12-08`)
+- **Arquivos**: todos os `hooks/*.py` que escrevem no stderr/stdout (`check_*.py`, `dockerfiles.py`,
+  `sync_base.py`, `pyproject.py`, `repo.py`, `jsonc.py`, `workflows.py`, `run_python_tool.py`)
 - **Descrição**: o que os hooks escrevem no stderr/stdout (`não existe`, `não é JSON válido`, `é
 regra, e regra vem da base`, `restaurado a partir do padrão`…) está em português, e a regra é
   mensagem de erro e log em inglês (comentário e docstring podem ficar em português). Achado no
-  review do `check_pyright.py`; traduzir só o hook novo deixaria o repo misturado, então ficou
-  registrado (decisão do PO, `2026-11-05`). Traduzir muda o que os projetos veem no terminal e as
-  asserções dos testes que conferem as mensagens.
+  review do `check_pyright.py` (decisão do PO, `2026-11-05`: registrar e traduzir tudo junto).
+  Desde a trava do jscpd (v9.0.0), o `check_standards.py` já está misturado: as mensagens dos
+  hooks obrigatórios saem em inglês, e as da versão única, em português, na mesma saída (decisão do
+  PO, `2026-12-08`: mensagem nova já sai em inglês, e a mistura fica até a tradução). Traduzir
+  muda o que os projetos veem no terminal e as asserções dos testes que conferem as mensagens.
 - **Sugestão**: traduzir as mensagens de todos os hooks numa mudança só, junto com os testes, e
-  publicar numa tag nova de cada hook afetado (`pyright-base`, `pnpm-base`, `pytest-base` e os
-  `*-base` do `sync_base.py`).
+  publicar numa versão nova do standards (versão única `vX.Y.Z`; texto de mensagem não muda o que
+  reprova, então é patch).

@@ -88,7 +88,7 @@ repos:
 
   ```yaml
   - repo: https://github.com/welt-studio/standards
-    rev: v8.0.0
+    rev: v9.0.0
     hooks:
       - id: large-files
         exclude: (^|/)pdf\.worker\.min\.mjs$ # o motivo
@@ -131,21 +131,35 @@ transversal (um helper de `hooks/`, um ignore comum) é uma versão, e não uma 
 
   ```yaml
   - repo: https://github.com/welt-studio/standards
-    rev: v7.0.0
+    rev: v9.0.0
     hooks:
       - id: standards-version
+      - id: jscpd-base
+      - id: jscpd
       - id: ruff-base
       # ... os hooks de cada padrão (seções abaixo)
   ```
 
   ```json
-  "@welt-studio/eslint-config": "github:welt-studio/standards#v7.0.0&path:/eslint"
+  "@welt-studio/eslint-config": "github:welt-studio/standards#v9.0.0&path:/eslint"
   ```
 
   O hook `standards-version` reprova a segunda entrada, a tag por pacote da numeração antiga
   (`ruff-v2.2.0`, `eslint-v6.1.1`) e o pacote em outra tag: versões misturadas rodariam o código
   compartilhado de `hooks/` de commits diferentes. As tags antigas continuam existindo; passar para a
   versão única é um PR no projeto, à mão (o Renovate não propõe a troca de família).
+
+  E reprova o projeto sem um **hook obrigatório** na entrada do standards: hoje `standards-version`,
+  `jscpd-base` e `jscpd` (`REQUIRED_HOOKS` do `hooks/check_standards.py`, a única lista). O hook
+  obrigatório vai só com o `id`: um `entry`, `exclude`, `files` ou `stages` próprio o desligaria
+  calado, um `args` afrouxaria o jscpd (`--threshold`), e até o `name` reprova (uma regra só, sem
+  lista de chave inofensiva). E não se declara fora da entrada (um `jscpd` local, por exemplo). O hook também reprova o
+  item de hook sem `id` legível (escreva `- id: <hook>`, em bloco) e o `default_stages` do topo sem
+  `pre-commit`, que tiraria os obrigatórios do commit e da CI. Como um projeto sem o
+  `standards-version` não rodaria nada disso no commit, o `standards.yml` roda o mesmo script na
+  versão do workflow, declarado o hook ou não (ver "CI dos projetos"). O Standards preflight (pré-teste antes do
+  Release) roda o mesmo script com `--hooks-only`: o `rev` lá é um commit, então ele confere só os
+  hooks obrigatórios e a entrada única, e reprova o projeto que a versão nova reprovaria por eles.
 
 - **Número:** major quando algo que passava passa a reprovar (regra nova ou mais estrita, plugin que
   endurece, conferência nova num hook) e no minor do Python (3.14 → 3.15); minor para o que não
@@ -173,7 +187,7 @@ Pacote em `eslint/`, instalado por tag do git (o repositório é público, entã
 precisa de token: máquina, CI e build Docker baixam como qualquer pacote):
 
 ```json
-"@welt-studio/eslint-config": "github:welt-studio/standards#v7.0.0&path:/eslint"
+"@welt-studio/eslint-config": "github:welt-studio/standards#v9.0.0&path:/eslint"
 ```
 
 A v5 quebra o CSS da v4: o `main.tsx` importa só o `./index.css`, e o CSS de pacote (as fontes do
@@ -245,7 +259,7 @@ que divergir, venha de onde vier (na raiz, ou na pasta do `pnpm-workspace.yaml` 
 
 ```yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v8.2.0
+  rev: v9.0.0
   hooks:
     - id: eslint-version
       args: [frontend] # só quando o workspace não está na raiz
@@ -374,7 +388,7 @@ mantém o `.python-version` da pasta do pacote Python igual a ele, como o `ruff-
 
 ```yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v7.0.0
+  rev: v9.0.0
   hooks:
     - id: python-base
       args: [backend] # a pasta do pacote Python (obrigatória; `.` na raiz)
@@ -446,7 +460,7 @@ cópia, mantida por um hook de pre-commit deste repo (`hooks/check_ruff.py`, que
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v7.0.0
+  rev: v9.0.0
   hooks:
     - id: ruff-base
     - id: ruff
@@ -519,7 +533,7 @@ reutilizável, e o projeto a chama na mesma versão do `rev` (o hook `standards-
 
 | Workflow                          | O que roda                                                                                       |
 | --------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `.github/workflows/standards.yml` | os hooks do commit no repo inteiro e o gitleaks no histórico                                     |
+| `.github/workflows/standards.yml` | os hooks do commit no repo inteiro, os hooks obrigatórios e o gitleaks no histórico              |
 | `.github/workflows/audit.yml`     | `pnpm audit` (a partir de `high`), `pip-audit` e `cargo audit` (binário pronto), com as exceções |
 
 Cada projeto tem um `ci.yml` só, sem gatilho no push da `main`: o PR já testou o commit que entra
@@ -529,6 +543,12 @@ Cada projeto tem um `ci.yml` só, sem gatilho no push da `main`: o PR já testou
 falhou ou foi cancelado, e passa quando foram pulados. Todo dia, a rodada agendada roda só a
 auditoria (um job, cerca de um minuto), e a vermelha abre uma issue: vulnerabilidade nova aparece no
 mesmo dia, mesmo sem PR aberto.
+
+Depois dos hooks, o `standards.yml` baixa o standards na versão do próprio workflow
+(`job.workflow_repository` e `job.workflow_sha`) e roda o `hooks/check_standards.py` dela: os hooks
+obrigatórios e a versão única valem mesmo no projeto que tirou o `standards-version` do
+`.pre-commit-config.yaml`. O input `skip` (o `SKIP` do pre-commit) é só para hook que depende da
+máquina: hook obrigatório nele reprova.
 
 ```yaml
 name: CI
@@ -546,12 +566,12 @@ concurrency:
 jobs:
   standards:
     if: ${{ github.event_name != 'schedule' }}
-    uses: welt-studio/standards/.github/workflows/standards.yml@v8.0.0
+    uses: welt-studio/standards/.github/workflows/standards.yml@v9.0.0
     with:
       python-package: apps/api
       pnpm-dir: .
   audit:
-    uses: welt-studio/standards/.github/workflows/audit.yml@v8.0.0
+    uses: welt-studio/standards/.github/workflows/audit.yml@v9.0.0
     permissions: { contents: read, issues: write }
     with:
       pnpm-dir: .
@@ -613,7 +633,7 @@ vai entre crases (o `doc_markdown` é do `pedantic`, e o `clippy.toml` é cópia
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v8.0.0
+  rev: v9.0.0
   hooks:
     - id: rust-base
       args: [.] # a pasta do Cargo.toml (obrigatória)
@@ -707,7 +727,7 @@ cast nem ignore para compensar tipo de lib.
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v7.0.0
+  rev: v9.0.0
   hooks:
     - id: pyright-base
     - id: pyright
@@ -773,7 +793,7 @@ No comichub, a troca levou o Pyright de 2374 para 1476 erros (2026-10-26).
 Pacote em `tsconfig/`, instalado por tag do git como o do ESLint:
 
 ```json
-"@welt-studio/tsconfig": "github:welt-studio/standards#v7.0.0&path:/tsconfig"
+"@welt-studio/tsconfig": "github:welt-studio/standards#v9.0.0&path:/tsconfig"
 ```
 
 ```jsonc
@@ -806,7 +826,7 @@ projeto, que não tem `.prettierrc`:
 ```json
 "prettier": "@welt-studio/prettier-config",
 "devDependencies": {
-  "@welt-studio/prettier-config": "github:welt-studio/standards#v7.0.0&path:/prettier"
+  "@welt-studio/prettier-config": "github:welt-studio/standards#v9.0.0&path:/prettier"
 }
 ```
 
@@ -824,7 +844,7 @@ Projeto em que o Prettier roda de dentro de uma pasta passa a pasta em `args`:
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v7.0.0
+  rev: v9.0.0
   hooks:
     - id: prettier-base
       args: [frontend] # só onde o Prettier roda de `frontend/`
@@ -837,7 +857,7 @@ projeto inteiro se formata pelo mesmo hook, nunca por `prettier .` direto:
 `exclude` dele; o `prettier .` lê só o `.gitignore` da pasta de onde roda (não os de subpastas) e
 entraria em `dist/`, artefatos e pastas ignoradas mais abaixo.
 
-## jscpd: `jscpd/` pelo hook `jscpd-base`
+## jscpd: `jscpd/` pelos hooks `jscpd-base` e `jscpd`
 
 O jscpd não herda config de pacote, então o padrão chega como cópia, pelo mesmo `hooks/sync_base.py`: o
 hook `jscpd-base` mantém na raiz do projeto o `.jscpd.json` (a trava). O JSON do jscpd não aceita
@@ -846,12 +866,20 @@ aviso de "gerado, não edite": ele fica no
 comentário do bloco do hook no `.pre-commit-config.yaml` do projeto, e o hook desfaz qualquer
 edição da cópia.
 
+O hook `jscpd` roda o jscpd no repo inteiro, com essa cópia. O jscpd 5 é um binário (Rust) que sai
+também no PyPI, então ele vem pelo `uvx`, na versão do standards: sem Node nem `package.json`, igual
+em projeto Python, Node e Rust, e o projeto não declara o `jscpd` nas dependências dele. O Renovate
+sobe a versão no standards (regex do `uvx`). Os dois hooks são obrigatórios (ver "Versão e
+publicação"): o `standards-version` reprova o projeto sem eles, com chave além do `id` ou com um
+`jscpd` local.
+
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v7.0.0
+  rev: v9.0.0
   hooks:
     - id: jscpd-base
+    - id: jscpd
 ```
 
 A `jscpd-v2.0.0` tirou o relatório semântico (`.jscpd-semantic.json`), que rodava um modelo de
@@ -862,12 +890,13 @@ velha e o script que a usava: o hook só mantém o que gera, e não apaga a cóp
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.jscpd.json` (trava) | Python, TS/TSX, JS/JSX e Rust, no repo inteiro; qualquer clone reprova (`exitCode` 1). Fora: o que o git ignora (o jscpd lê o `.gitignore`), migrations, `*.gen.ts`, `vendor/` e `*.min.*`. Linhas de import (TS/JS e Python) não contam: dois arquivos com os mesmos imports não duplicam lógica |
 
-O hook da trava é o mesmo em todo projeto, sobre o repo inteiro (`pass_filenames: false`: a cópia
-que importa é a de uma função que já existe em outro arquivo):
-`pnpm exec jscpd .` na raiz, ou `bash -c 'cd frontend && pnpm exec jscpd -c ../.jscpd.json ..'` onde
-o Node fica em `frontend/`. A versão do jscpd é a do lockfile do projeto. Os relatórios de código
-morto e complexidade (`.jscpd-health.json`) são do projeto, porque os pontos de entrada são fatos
-dele.
+O hook roda sobre o repo inteiro (`pass_filenames: false`: a cópia que importa é a de uma função que
+já existe em outro arquivo) e em todo commit (`always_run`, menos de um segundo nos projetos): um
+`files:` ou `exclude:` no topo do `.pre-commit-config.yaml` vale para todos os hooks, e um que
+tirasse todo arquivo desligaria o jscpd calado. As linguagens ficam só no `format` da cópia. Na subida para a `v9.0.0`,
+o projeto troca o `jscpd` local pelo publicado, tira o `jscpd` das dependências e do `skip` da CI, e
+o projeto que ainda não tinha jscpd (o Rust) corrige a duplicação que ele achar. Os relatórios de código morto e complexidade
+(`.jscpd-health.json`) são do projeto, porque os pontos de entrada são fatos dele.
 
 ## pnpm: scripts de instalação das dependências
 
@@ -905,7 +934,7 @@ o `onFail: "download"` evita isso, porque o pnpm troca de versão sozinho.
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v7.0.0
+  rev: v9.0.0
   hooks:
     - id: pnpm-base
       args: [frontend] # só onde o pnpm-workspace.yaml não está na raiz
@@ -936,7 +965,7 @@ cópia: o projeto é dono do `[tool.pytest.ini_options]` e do `[tool.coverage]`,
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v7.0.0
+  rev: v9.0.0
   hooks:
     - id: pytest-base
       args: [backend] # a pasta do pacote Python, quando o pyproject.toml não está na raiz
@@ -1026,7 +1055,7 @@ o Renovate sobe) e o hook:
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v7.0.0
+  rev: v9.0.0
   hooks:
     - id: deptry
       args: [backend] # a pasta do pacote Python (obrigatória; `.` quando o pyproject.toml é o da raiz)
