@@ -267,6 +267,15 @@
   módulo comum (ex.: `hooks/precommit_config.py`) e fazer o `declares_python` usá-lo, com os testes
   de leitura no módulo novo.
 
+## Performance
+
+### [CI] O passo dos hooks obrigatórios baixa um Python inteiro em projeto sem pacote Python
+
+- [ ] **Severidade**: Baixa · `2026-12-08`
+- **Arquivos**: `.github/workflows/standards.yml`, `.github/workflows/standards-preflight.yml` (no `welt-studio/renovate`)
+- **Descrição**: o passo roda `uv run --no-project --python "$(cat .standards/python/.python-version)"`. Em projeto sem `python-package` (os Rust, por exemplo), o setup-uv não instalou esse Python, e o uv baixa um CPython inteiro em cada rodada, para um script só de stdlib que roda em menos de um segundo. Custa segundos de CI por job, em todo projeto sem pacote Python e em cada projeto do preflight. Achado do `/simplify` da trava do jscpd.
+- **Sugestão**: conferir se o `check_standards.py` (e o que ele importa) roda no `python3` do runner e, se rodar, usar ele, com um teste que trave a sintaxe mínima; senão, ligar o cache do setup-uv para os Pythons que o uv gerencia.
+
 ## DX (Developer Experience)
 
 ### [ESLint] Resolver do TypeScript ignora os `tsconfig` quando o `cwd` do ESLint difere do processo

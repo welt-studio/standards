@@ -11,7 +11,7 @@ outra tag: versões misturadas rodam código compartilhado (`hooks/repo.py`, `ho
 commits diferentes.
 
 Também reprova a entrada do standards sem um hook obrigatório (`REQUIRED_HOOKS`), o hook obrigatório
-com chave além de `args` (um `entry`, `exclude` ou `stages` próprio o desliga calado) e o hook
+com chave além do `id` (um `entry`, `exclude` ou `stages` próprio o desliga calado) e o hook
 obrigatório declarado fora dela (o `jscpd` local de antes). Na CI o `standards.yml` roda este
 script da versão do workflow, com `--skip`, declarado o hook ou não: o hook obrigatório não vai no
 `skip`. O preflight de um ref do standards (no `welt-studio/renovate`) roda com `--hooks-only`: o
@@ -62,9 +62,9 @@ FLOW_PAIR = re.compile(r"(?P<key>[A-Za-z_][\w-]*)[ \t]*:[ \t]*(?P<value>[^,{}]*)
 WORKFLOWS = PurePosixPath(".github/workflows")
 
 
-def config_problems(text: str, *, tag_rev: bool = True) -> tuple[list[str], str | None]:
-    """Os problemas do `.pre-commit-config.yaml` e a versão do projeto (`None` sem uma válida).
-    `tag_rev=False` aceita `rev` que não é tag (o commit do ref, no preflight)."""
+def entry_problems(text: str) -> tuple[list[str], list[str]]:
+    """A entrada única do standards, com o `rev` logo abaixo do `repo`, e os `rev` lidos. Sem olhar
+    a forma do `rev`: no preflight ele é um commit."""
     entries = len(REPO.findall(text))
     revs = [match["rev"] for match in ENTRY.finditer(text)]
     problems: list[str] = []
@@ -75,10 +75,17 @@ def config_problems(text: str, *, tag_rev: bool = True) -> tuple[list[str], str 
             f"{CONFIG}: uma entrada só do standards, com todos os hooks (hoje {entries}, "
             f"em {', '.join(sorted(set(revs)))})"
         )
+    return problems, revs
+
+
+def config_problems(text: str) -> tuple[list[str], str | None]:
+    """Os problemas do `.pre-commit-config.yaml` e a versão do projeto (`None` sem uma válida): a
+    entrada única, na tag `vX.Y.Z`."""
+    problems, revs = entry_problems(text)
     problems.extend(
         f"{CONFIG}: `rev: {rev}` na versão única `vX.Y.Z` (a tag por pacote é da numeração antiga)"
         for rev in sorted(set(revs))
-        if tag_rev and not VERSION.fullmatch(rev)
+        if not VERSION.fullmatch(rev)
     )
     version = revs[0] if not problems and revs else None
     return problems, version
@@ -303,17 +310,17 @@ def main(argv: list[str] | None = None) -> int:
         "(the preflight of a standards ref)",
     )
     args = parser.parse_args(argv)
-    skip, hooks_only = args.skip, args.hooks_only
     if not CONFIG.is_file():
         sys.stderr.write(f"{HOOK}: não existe: {CONFIG}\n")
         return 1
     text = CONFIG.read_text(encoding="utf-8")
-    hook_issues = hook_problems(text) + skip_problems(skip)
+    hook_issues = hook_problems(text) + skip_problems(args.skip)
     report("required hooks of the standards", hook_issues)
-    found, version = config_problems(text, tag_rev=not hooks_only)
-    if hooks_only:
+    if args.hooks_only:
+        found = entry_problems(text)[0]
         report("outside the single entry of the standards", found)
         return 1 if found or hook_issues else 0
+    found, version = config_problems(text)
     paths = manifest_paths()
     if version is not None and paths is not None:
         manifests = {path: Path(path).read_text(encoding="utf-8") for path in paths}
