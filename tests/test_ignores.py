@@ -52,9 +52,13 @@ PRETTIER_ONLY = [
     # Templates Jinja/Django, que o Prettier estragaria.
     "**/templates/**/*.html",
 ]
+# Documentação não é código final: protótipo de estudo (o caderno de design, que roda sozinho e se
+# repete de uma versão para a outra por construção) e exemplo de doc não entram na conta de clones.
+# Só no jscpd: o Prettier continua formatando o `.md`, e lint de doc é do projeto que o tiver.
+JSCPD_ONLY = ["**/docs/**"]
 TOOLS = {
     "prettier/ignore": (prettier_ignores, PRETTIER_ONLY),
-    "jscpd/base.json": (lambda: jscpd_ignores("base.json"), []),
+    "jscpd/base.json": (lambda: jscpd_ignores("base.json"), JSCPD_ONLY),
     "ruff/base.toml": (ruff_ignores, []),
     # A mesma leitura que o hook `pyright-base` faz da base (JSONC).
     "pyright/base.json": (check_pyright.base_ignores, []),

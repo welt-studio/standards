@@ -8,7 +8,8 @@
     "**/*.min.js",
     "**/*.min.mjs",
     "**/*.min.cjs",
-    "**/*.min.css"
+    "**/*.min.css",
+    "**/docs/**"
   ],
   "ignorePattern": [
     "(?m)^[ \\t]*from[ \\t]+[.\\w]+[ \\t]+import[ \\t]+(\\([^)]*\\)|.*)$",

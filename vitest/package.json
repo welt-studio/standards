@@ -1,6 +1,6 @@
 {
   "name": "@welt-studio/vitest-config",
-  "version": "9.0.1",
+  "version": "9.0.2",
   "description": "Configuração Vitest padrão da Welt Studio",
   "type": "module",
   "license": "UNLICENSED",
