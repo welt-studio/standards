@@ -11,7 +11,8 @@ alguém escrever à mão diferente, a tag por variável (que o Renovate não lê
 import re
 from pathlib import Path, PurePosixPath
 
-from check_ruff import common_ignores, ignored
+from check_ruff import common_ignores
+from globs import ignored
 from repo import git_paths
 
 # O que o `git ls-files` lista (o pathspec também pega `docs/Dockerfile.md`, que o nome tira).

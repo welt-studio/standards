@@ -47,9 +47,7 @@ PACKAGE = re.compile(
 MANIFESTS = ("package.json", "pnpm-workspace.yaml")
 # Os hooks que todo projeto declara na entrada do standards, só com o `id`: a única declaração da
 # lista (o `--skip` da CI também a lê). Este primeiro, porque sem ele nada daqui roda no commit.
-# O nome do jscpd: o da cópia (`sync_base.BASES`) e o id do hook que o roda.
-JSCPD = sync_base.JSCPD
-REQUIRED_HOOKS = (HOOK, sync_base.hook_id(JSCPD), JSCPD)
+REQUIRED_HOOKS = (HOOK, sync_base.hook_id(sync_base.JSCPD), sync_base.JSCPD)
 # Os estágios em que o commit e a CI (`pre-commit run`) rodam; `commit` é o nome antigo.
 COMMIT_STAGES = frozenset({"pre-commit", "commit"})
 # A linha que abre uma entrada de `repos:`, com a url.

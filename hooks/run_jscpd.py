@@ -1,23 +1,10 @@
 #!/usr/bin/env python3
-"""Hook `jscpd`: o jscpd no repo inteiro, com a cópia do padrão e as exceções do projeto.
-
-A régua é a cópia da raiz (`.jscpd.json`, hook `jscpd-base`), igual em todo projeto. O que o
-projeto tira da conta fica no `.jscpd-exceptions.toml` da raiz, uma pasta por entrada e cada uma
-com o motivo, como o `.audit-exceptions.toml` da auditoria: a exceção é escrita e se revisa na PR,
-e a cópia continua intocável. Sem validade: documentação e espeto não deixam de ser o que são.
-
-    [[exception]]
-    path = "crates/spike_*/**"
-    reason = "Espeto é medição e vai para o lixo; as rotas se repetem de propósito (regra 2)."
-
-O hook também confere o marcador `jscpd:ignore-start` no código: ele cala o detector no trecho, e
-sem trava qualquer clone se calaria sem motivo. Todo marcador leva o motivo na mesma linha
-(`jscpd:ignore-start — ADR-0013: ...`) e fecha com `jscpd:ignore-end` no mesmo arquivo. Só nos
-arquivos que o jscpd lê: nas linguagens do `format` e fora do `ignore` (cópia e exceções).
+"""Hook `jscpd`: o jscpd no repo inteiro, com a cópia do padrão (`.jscpd.json`, hook `jscpd-base`)
+mais as pastas do `.jscpd-exceptions.toml` do projeto, juntas numa config temporária; e o marcador
+`jscpd:ignore-start` só com motivo. As regras estão no README, seção do jscpd.
 
 Uso: `run_jscpd.py uvx jscpd@<versão>`: o comando vem do `entry` do hook, onde o Renovate sobe a
-versão (regex do `uvx`). O hook monta a config (cópia + exceções) num arquivo temporário e roda o
-comando com ela, sobre a raiz. Python stdlib, sem dependências.
+versão (regex do `uvx`). Python stdlib, sem dependências.
 """
 
 import json
@@ -28,28 +15,27 @@ import sys
 import tempfile
 import tomllib
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 import sync_base
-from globs import matches
+from globs import ignored
+from parsed import items
 from repo import git_paths
 
 HOOK = sync_base.JSCPD
-BASE_HOOK = sync_base.hook_id(HOOK)
+RESTORED = f"(hook `{sync_base.hook_id(HOOK)}` restores it)"
 EXCEPTIONS = Path(".jscpd-exceptions.toml")
 EXCEPTION_KEYS = frozenset({"path", "reason"})
 # Uma pasta, com pelo menos um segmento de nome: `**/**` ou `*/**` calariam o repo inteiro.
 FOLDER = re.compile(r"(?!/)(?!.*\.\.)(?=.*[^*/])[^\s]+/\*\*")
 START = "jscpd:ignore-start"
 END = "jscpd:ignore-end"
-# O marcador vale num comentário (`//`, `#`, `/*`, `*`, `<!--`), no começo da linha ou no fim dela,
-# depois do código: é onde o jscpd o lê. O sinal de comentário vem no começo ou depois de espaço; o
-# nome citado num texto (nesta docstring, numa string `"// jscpd:..."`) não cala nada.
+# O marcador num comentário, no começo da linha ou depois do código, como o jscpd o lê; o sinal de
+# comentário vem no começo ou depois de espaço, e o nome citado num texto não conta. O motivo vem
+# depois, separado por travessão, hífen duplo ou dois-pontos.
 COMMENT = r"(?:^|\s)(?://|#|/\*|\*|<!--)\s*"
-START_LINE = re.compile(COMMENT + re.escape(START))
+START_LINE = re.compile(COMMENT + re.escape(START) + r"(?P<reason>\s*(?:—|--|:)\s*\S)?")
 END_LINE = re.compile(COMMENT + re.escape(END))
-# O motivo vem depois do marcador, separado por travessão, hífen duplo ou dois-pontos.
-START_WITH_REASON = re.compile(COMMENT + re.escape(START) + r"\s*(?:—|--|:)\s*\S")
 # As extensões de cada linguagem do `format` da cópia: o marcador só se confere onde o jscpd lê.
 # O teste reprova a linguagem da cópia sem extensão aqui.
 FORMAT_EXTENSIONS: dict[str, tuple[str, ...]] = {
@@ -67,18 +53,15 @@ FORMAT_EXTENSIONS: dict[str, tuple[str, ...]] = {
 
 @dataclass(frozen=True)
 class Config:
-    """A config com que o jscpd roda: a cópia, com as exceções no fim do `ignore`."""
+    """A config com que o jscpd roda (a cópia, com as exceções no fim do `ignore`) e o que ela diz
+    sobre os arquivos que ele lê."""
 
     data: dict[str, object]
-    formats: list[str]
+    extensions: tuple[str, ...]
     ignore: list[str]
 
-    def checked(self, path: str) -> bool:
-        """O arquivo está na conta do jscpd: numa linguagem do `format` e fora do `ignore`."""
-        extensions = tuple(ext for name in self.formats for ext in FORMAT_EXTENSIONS.get(name, ()))
-        return path.endswith(extensions) and not any(
-            matches(PurePosixPath(path), pattern) for pattern in self.ignore
-        )
+    def reads(self, path: str) -> bool:
+        return path.endswith(self.extensions) and not ignored(path, self.ignore)
 
 
 def exception_errors(entries: object) -> tuple[list[str], list[str]]:
@@ -123,25 +106,25 @@ def read_exceptions() -> tuple[list[str], list[str]]:
 
 def strings(value: object) -> list[str] | None:
     """A lista de textos da cópia (`format`, `ignore`); `None` fora dessa forma."""
-    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-        return None
-    return [item for item in value if isinstance(item, str)]
+    found = [item for item in items(value) if isinstance(item, str)]
+    return found if isinstance(value, list) and len(found) == len(value) else None
 
 
-def read_config(copy: Path, exceptions: list[str]) -> tuple[Config | None, list[str]]:
-    """A cópia com as exceções no `ignore`. A cópia ilegível ou fora da forma reprova, em vez de o
-    jscpd rodar com outra régua (o hook `jscpd-base` a restaura)."""
+def read_config(copy: Path, exceptions: list[str]) -> Config | str:
+    """A cópia com as exceções no `ignore`, ou o erro: a cópia ilegível ou fora da forma reprova, em
+    vez de o jscpd rodar com outra régua."""
     try:
         base = json.loads(copy.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, UnicodeDecodeError) as error:
-        return None, [f"{copy}: {error} (hook `{BASE_HOOK}` restores it)"]
+        return f"{copy}: {error} {RESTORED}"
     if not isinstance(base, dict):
-        return None, [f"{copy}: not a JSON object (hook `{BASE_HOOK}` restores it)"]
+        return f"{copy}: not a JSON object {RESTORED}"
     formats, ignore = strings(base.get("format")), strings(base.get("ignore"))
     if formats is None or ignore is None:
-        return None, [f"{copy}: format and ignore must be lists (hook `{BASE_HOOK}` restores it)"]
+        return f"{copy}: format and ignore must be lists {RESTORED}"
     ignore = [*ignore, *exceptions]
-    return Config({**base, "ignore": ignore}, formats, ignore), []
+    extensions = tuple(ext for name in formats for ext in FORMAT_EXTENSIONS.get(name, ()))
+    return Config({**base, "ignore": ignore}, extensions, ignore)
 
 
 def marker_errors(path: str, text: str) -> list[str]:
@@ -149,8 +132,8 @@ def marker_errors(path: str, text: str) -> list[str]:
     errors: list[str] = []
     open_line: int | None = None
     for number, line in enumerate(text.splitlines(), start=1):
-        if START_LINE.search(line):
-            if not START_WITH_REASON.search(line):
+        if start := START_LINE.search(line):
+            if not start["reason"]:
                 errors.append(f"{path}:{number}: `{START}` without a reason on the same line")
             if open_line is not None:
                 errors.append(f"{path}:{number}: `{START}` inside the one opened at {open_line}")
@@ -174,9 +157,30 @@ def read_markers(config: Config) -> list[str] | None:
     return [
         error
         for path in paths
-        if config.checked(path)
+        if config.reads(path)
         for error in marker_errors(path, Path(path).read_text(encoding="utf-8", errors="replace"))
     ]
+
+
+def report(errors: list[str]) -> int:
+    sys.stderr.write(f"{HOOK}: the duplication check cannot run:\n")
+    sys.stderr.writelines(f"  - {error}\n" for error in errors)
+    return 1
+
+
+def checked_config(copy: Path) -> Config | list[str] | None:
+    """A config pronta para o jscpd, ou o que impede: os erros da cópia, das exceções e dos
+    marcadores; `None` quando o git falhou (o motivo já está no stderr)."""
+    if not copy.is_file():
+        return [f"{copy} not found {RESTORED}"]
+    exceptions, errors = read_exceptions()
+    config = read_config(copy, exceptions)
+    if isinstance(config, str):
+        return [*errors, config]
+    markers = read_markers(config)
+    if markers is None:
+        return None
+    return errors + markers or config
 
 
 def main(command: list[str]) -> int:
@@ -184,24 +188,14 @@ def main(command: list[str]) -> int:
         sys.stderr.write(f"{HOOK}: usage: run_jscpd.py uvx jscpd@<version>\n")
         return 2
     copy = Path(sync_base.copy_name(HOOK))
-    if not copy.is_file():
-        sys.stderr.write(f"{HOOK}: {copy} not found (hook `{BASE_HOOK}`)\n")
+    config = checked_config(copy)
+    if config is None:
         return 1
-    exceptions, errors = read_exceptions()
-    config, config_errors = read_config(copy, exceptions)
-    errors += config_errors
-    if config is not None:
-        markers = read_markers(config)
-        if markers is None:
-            return 1
-        errors += markers
-    if errors or config is None:
-        sys.stderr.write("".join(f"{HOOK}: {error}\n" for error in errors))
-        return 1
+    if isinstance(config, list):
+        return report(config)
     executable = shutil.which(command[0])
     if executable is None:
-        sys.stderr.write(f"{HOOK}: {command[0]} not found\n")
-        return 1
+        return report([f"{command[0]} not found"])
     with tempfile.TemporaryDirectory() as folder:
         merged = Path(folder) / copy.name
         merged.write_text(json.dumps(config.data), encoding="utf-8")

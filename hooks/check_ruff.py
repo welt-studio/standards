@@ -31,7 +31,7 @@ from pathlib import Path, PurePosixPath
 
 import sync_base
 from comments import file_comments
-from globs import matches
+from globs import ignored
 from parsed import Table, items, table
 from repo import git_paths
 
@@ -167,10 +167,6 @@ def common_ignores() -> list[str]:
         for pattern in items(group)
         if isinstance(pattern, str)
     ]
-
-
-def ignored(path: str, ignores: list[str]) -> bool:
-    return any(matches(PurePosixPath(path), pattern) for pattern in ignores)
 
 
 def load_configs(

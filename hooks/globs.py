@@ -45,3 +45,8 @@ def matches(path: PurePosixPath, pattern: str) -> bool:
         return True
     candidates = [path, *path.parents[:-1]]
     return any(regex.fullmatch(str(candidate)) for candidate in candidates)
+
+
+def ignored(path: str, patterns: list[str]) -> bool:
+    """`path` (relativo à raiz) casa algum padrão da lista de ignores."""
+    return any(matches(PurePosixPath(path), pattern) for pattern in patterns)
