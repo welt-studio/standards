@@ -5,7 +5,6 @@ import re
 
 import pytest
 
-import sync_base
 from hookfiles import hooks_in, manifest_hooks
 
 # Filtro de arquivo: com `always_run` o pre-commit o ignoraria, e as linguagens são as do `format`
@@ -20,12 +19,13 @@ def test_hook_always_runs_on_the_whole_repo(config: str) -> None:
     assert [key for key in FILTERS if key in hook] == []
 
 
-def test_published_hook_runs_with_the_root_copy() -> None:
-    """Do PyPI pelo `uvx`, sem Node, com a cópia do `sync_base.BASES` (o nome tem uma declaração
-    só); a versão é a única do repo (`tests/test_tool_versions.py`)."""
-    copy = re.escape(sync_base.copy_name("jscpd"))
-    entry = manifest_hooks()["jscpd"]["entry"]
-    assert re.fullmatch(rf"uvx jscpd@\d+\.\d+\.\d+ -c {copy} \.", entry)
+def test_published_hook_runs_through_the_merge_script() -> None:
+    """Do PyPI pelo `uvx`, sem Node, pelo `hooks/run_jscpd.py`, que junta a cópia e as exceções do
+    projeto; a versão fica no `entry`, onde o Renovate a acha, e é a única do repo
+    (`tests/test_tool_versions.py`)."""
+    hook = manifest_hooks()["jscpd"]
+    assert hook["language"] == "script"
+    assert re.fullmatch(r"hooks/run_jscpd\.py uvx jscpd@\d+\.\d+\.\d+", hook["entry"])
 
 
 def test_local_hook_is_the_published_one() -> None:

@@ -1,5 +1,5 @@
 {
-  "format": ["python", "typescript", "tsx", "javascript", "jsx", "rust"],
+  "format": ["python", "typescript", "tsx", "javascript", "jsx", "rust", "glsl", "wgsl", "bash"],
   "ignore": [
     "**/*.gen.ts",
     "**/migrations/**",

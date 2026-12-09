@@ -294,6 +294,20 @@
 
 ## DX (Developer Experience)
 
+### [jscpd] O hook repete o mapa de linguagem para extensão do jscpd
+
+- [ ] **Severidade**: Baixa · `2026-12-09`
+- **Arquivos**: `hooks/run_jscpd.py` (`FORMAT_EXTENSIONS`), `jscpd/base.json` (`format`)
+- **Descrição**: achado no `/simplify` da v9.1.0. Para conferir o marcador `jscpd:ignore-start` só
+  nos arquivos que o jscpd lê, o hook guarda quais extensões cada linguagem do `format` cobre. Esse
+  conhecimento é do jscpd, e fica escrito em dois lugares. O `test_every_base_format_has_extensions`
+  reprova a linguagem nova na base sem extensões no hook, mas não pega a extensão errada ou a que o
+  jscpd passar a ler numa versão nova: aí o marcador num arquivo que o jscpd lê deixaria de ser
+  conferido.
+- **Sugestão**: conferir se o jscpd 5 aceita `formatsExts` na config. Se aceitar, o mapa vai para o
+  `jscpd/base.json`, que o jscpd e o hook leem, e o `FORMAT_EXTENSIONS` sai. Se não, pedir ao jscpd
+  a lista dos arquivos que ele leria (um modo de listagem) em vez de reconstruí-la.
+
 ### [ESLint] Resolver do TypeScript ignora os `tsconfig` quando o `cwd` do ESLint difere do processo
 
 - [ ] **Severidade**: Média · `2026-10-28`

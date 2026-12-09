@@ -1,6 +1,6 @@
 {
   "name": "@welt-studio/prettier-config",
-  "version": "9.0.2",
+  "version": "9.1.0",
   "description": "Configuração Prettier padrão da Welt Studio",
   "type": "module",
   "license": "UNLICENSED",
