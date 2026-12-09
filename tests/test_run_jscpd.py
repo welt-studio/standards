@@ -10,7 +10,11 @@ import pytest
 import run_jscpd
 from gitrepo import git, write
 
-BASE = {"format": ["python"], "ignore": ["**/vendor/**"], "exitCode": 1}
+# O marcador, de uma declaração só: escrito por extenso num texto com espaço antes do `#`, o próprio
+# hook o leria como marcador de verdade neste arquivo.
+START, END = run_jscpd.START, run_jscpd.END
+
+BASE = {"format": ["python", "typescript"], "ignore": ["**/vendor/**"], "exitCode": 1}
 # O "jscpd" de mentira: grava a config que recebeu (`-c <arquivo>`) e sai com o código pedido.
 FAKE = """import json, pathlib, sys
 config = json.loads(pathlib.Path(sys.argv[sys.argv.index("-c") + 1]).read_text())
@@ -155,3 +159,84 @@ def test_missing_tool_fails(project: Path, capsys: pytest.CaptureFixture[str]) -
 def test_without_command_fails(capsys: pytest.CaptureFixture[str]) -> None:
     assert run_jscpd.main([]) == 2
     assert "usage" in capsys.readouterr().err
+
+
+def test_trailing_marker_without_reason_fails(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """O marcador no fim da linha, depois do código, também cala o jscpd: também leva motivo."""
+    write(project / "app.py", f"x = 1  # {START}\ny = 2  # {END}\n")
+    assert run(project) == 1
+    assert "app.py:1: `jscpd:ignore-start` without a reason" in capsys.readouterr().err
+
+
+def test_trailing_marker_with_reason_passes(project: Path) -> None:
+    write(project / "app.py", f"x = 1  # {START} -- motivo\ny = 2  # {END}\n")
+    assert run(project) == 0
+
+
+def test_marker_inside_a_string_is_not_a_marker(project: Path) -> None:
+    write(
+        project / "app.ts", 'const a = "// jscpd:ignore-start";\nconst b = "# jscpd:ignore-end";\n'
+    )
+    assert run(project) == 0
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "vendor/lib/app.py",  # no `ignore` da cópia
+        "spike_a/app.py",  # numa exceção do projeto
+        "docs/guia.md",  # fora das linguagens do `format`
+        "tools/build.rs",  # linguagem fora do `format` desta cópia
+    ],
+)
+def test_marker_outside_what_jscpd_reads_is_not_checked(project: Path, name: str) -> None:
+    write(
+        project / ".jscpd-exceptions.toml",
+        '[[exception]]\npath = "spike_*/**"\nreason = "espeto"\n',
+    )
+    write(project / name, "// jscpd:ignore-start\n# jscpd:ignore-start\nx\n")
+    assert run(project) == 0
+
+
+def test_untracked_file_is_checked(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """O jscpd lê a pasta, não o índice: o arquivo novo, ainda fora do `git add`, também conta."""
+    git(project, "add", ".")
+    write(project / "new.py", "# jscpd:ignore-start\nx\n# jscpd:ignore-end\n")
+    assert run_jscpd.main([sys.executable, "fake_jscpd.py", "0"]) == 1
+    assert "new.py:1" in capsys.readouterr().err
+
+
+def test_file_not_in_utf8_does_not_crash(project: Path) -> None:
+    (project / "latin.py").write_bytes(
+        "# jscpd:ignore-start -- razão\nx = 'ç'\n# jscpd:ignore-end\n".encode("latin-1")
+    )
+    assert run(project) == 0
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("{not json", ".jscpd.json:"),
+        ("[]", "not a JSON object"),
+        ('{"format": ["python"], "ignore": "**/vendor/**"}', "must be lists"),
+        ('{"ignore": []}', "must be lists"),
+    ],
+)
+def test_malformed_copy_fails(
+    project: Path, text: str, message: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write(project / ".jscpd.json", text)
+    assert run(project) == 1
+    assert message in capsys.readouterr().err
+    assert not (project / "received.json").exists()
+
+
+def test_every_base_format_has_extensions() -> None:
+    """A linguagem nova na cópia do padrão precisa das extensões dela no hook, ou o marcador
+    nela não seria conferido."""
+    base = json.loads(
+        (run_jscpd.sync_base.ROOT / "jscpd" / "base.json").read_text(encoding="utf-8")
+    )
+    assert [name for name in base["format"] if name not in run_jscpd.FORMAT_EXTENSIONS] == []

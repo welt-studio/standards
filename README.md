@@ -908,8 +908,9 @@ reason = "Espeto é medição e vai para o lixo: as rotas se repetem de propósi
 **Marcador no código: `jscpd:ignore-start`.** Para o trecho que repete de propósito e tem decisão
 escrita (a duplicação estrutural aceita). O hook reprova o marcador sem o motivo na mesma linha
 (`// jscpd:ignore-start — ADR-0013: DTO de fronteira`) e o que não fecha com `jscpd:ignore-end` no
-mesmo arquivo. Vale o marcador que abre o comentário (`//`, `#`, `/*`, `*`, `<!--`), a forma que o
-jscpd lê.
+mesmo arquivo. Vale o marcador num comentário (`//`, `#`, `/*`, `*`, `<!--`), no começo da linha ou
+no fim dela, depois do código, como o jscpd o lê; e só nos arquivos que o jscpd lê (linguagens do
+`format`, fora do `ignore` e das exceções), versionados ou novos.
 
 O hook roda sobre o repo inteiro (`pass_filenames: false`: a cópia que importa é a de uma função que
 já existe em outro arquivo) e em todo commit (`always_run`, menos de um segundo nos projetos): um

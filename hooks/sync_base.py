@@ -26,11 +26,13 @@ ROOT = Path(__file__).resolve().parent.parent
 # de comentário). Sem marca (`None`), o formato não aceita comentário nem chave a mais (o JSON do
 # jscpd avisa campo desconhecido a cada execução): a cópia sai sem o aviso de "gerado", que fica no
 # comentário do hook no `.pre-commit-config.yaml` do projeto.
+# O jscpd: a chave da cópia abaixo, o id do hook que o roda e o nome nas mensagens dele.
+JSCPD = "jscpd"
 BASES: dict[str, tuple[str, str, str | None]] = {
     "ruff": ("ruff/base.toml", "ruff-base.toml", "#"),
     "pyright": ("pyright/base.json", "pyright-base.json", "//"),
     "prettier": ("prettier/ignore", ".prettierignore", "#"),
-    "jscpd": ("jscpd/base.json", ".jscpd.json", None),
+    JSCPD: ("jscpd/base.json", ".jscpd.json", None),
     # O `.python-version` vai na pasta do pacote Python, onde o uv o procura. Sem cabeçalho: não é
     # garantido que cada leitor do arquivo pule comentário.
     "python": ("python/.python-version", ".python-version", None),
