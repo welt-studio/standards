@@ -160,8 +160,8 @@ repos:
     hooks:
       - id: jscpd
         name: Duplicação (jscpd)
-        entry: uvx jscpd@5.4.3 -c .jscpd.json .
-        language: system
+        entry: hooks/run_jscpd.py uvx jscpd@5.4.3
+        language: script
         pass_filenames: false
         always_run: true
 

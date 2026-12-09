@@ -73,11 +73,13 @@
   pass_filenames: false
   always_run: true
 
-# Duplicação: o jscpd no repo inteiro, com a cópia da raiz (`.jscpd.json`, hook `jscpd-base`). O
-# jscpd 5 é um binário (Rust) que sai também no PyPI: vem pelo `uvx` (o uv já é pré-requisito, como
-# no `large-files`), sem Node nem `package.json`, igual em projeto Python, Node e Rust, na versão que
-# o Renovate sobe (regex do `uvx` no `renovate/default.json5`). Não é `language: python`: o
-# pre-commit instalaria este repo com o pip, e ele não é pacote. O repo inteiro
+# Duplicação: o jscpd no repo inteiro, com a cópia da raiz (`.jscpd.json`, hook `jscpd-base`) e as
+# exceções do projeto (`.jscpd-exceptions.toml`, uma pasta e o motivo por entrada), que o
+# `hooks/run_jscpd.py` junta numa config temporária; ele também reprova o `jscpd:ignore-start` sem
+# motivo. O jscpd 5 é um binário (Rust) que sai também no PyPI: vem pelo `uvx` (o uv já é
+# pré-requisito, como no `large-files`), sem Node nem `package.json`, igual em projeto Python, Node e
+# Rust, na versão do `entry`, que o Renovate sobe (regex do `uvx` no `renovate/default.json5`). Não é
+# `language: python`: o pre-commit instalaria este repo com o pip, e ele não é pacote. O repo inteiro
 # (`pass_filenames: false`): a cópia que importa é a de uma função que já existe em outro arquivo.
 # Roda em todo commit (`always_run`, menos de um segundo): um `files:` ou `exclude:` no topo do
 # `.pre-commit-config.yaml` vale para todos os hooks e, tirando todo arquivo, o desligaria calado; e
@@ -85,8 +87,8 @@
 # `jscpd-base` (hook `standards-version`): um `args` acrescentaria flag ao jscpd (`--threshold`).
 - id: jscpd
   name: jscpd (duplicação, padrão da Welt Studio)
-  entry: uvx jscpd@5.4.3 -c .jscpd.json .
-  language: system
+  entry: hooks/run_jscpd.py uvx jscpd@5.4.3
+  language: script
   pass_filenames: false
   always_run: true
 
