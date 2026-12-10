@@ -25,6 +25,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+import run_audit
 import sync_base
 from repo import git_paths
 
@@ -47,7 +48,10 @@ PACKAGE = re.compile(
 MANIFESTS = ("package.json", "pnpm-workspace.yaml")
 # Os hooks que todo projeto declara na entrada do standards, só com o `id`: a única declaração da
 # lista (o `--skip` da CI também a lê). Este primeiro, porque sem ele nada daqui roda no commit.
-REQUIRED_HOOKS = (HOOK, sync_base.hook_id(sync_base.JSCPD), sync_base.JSCPD)
+REQUIRED_HOOKS = (HOOK, sync_base.hook_id(sync_base.JSCPD), sync_base.JSCPD, run_audit.HOOK)
+# O gancho do git em que a auditoria roda: sem ele no `default_install_hook_types`, o
+# `pre-commit install` não o instala e o hook obrigatório nunca roda na máquina.
+PUSH_STAGE = "pre-push"
 # Os estágios em que o commit e a CI (`pre-commit run`) rodam; `commit` é o nome antigo.
 COMMIT_STAGES = frozenset({"pre-commit", "commit"})
 # A linha que abre uma entrada de `repos:`, com a url.
@@ -212,22 +216,42 @@ def parse_hooks(lines: list[Line]) -> list[Hook]:
 def stages_problems(lines: list[Line]) -> list[str]:
     """O `default_stages` do topo sem o estágio do commit: tiraria do commit e da CI todo hook sem
     `stages` próprio, os obrigatórios inclusive."""
+    listed = top_level_list(lines, "default_stages")
+    if listed is not None and not set(listed) & COMMIT_STAGES:
+        return [
+            (
+                f"{CONFIG}: `default_stages` without `pre-commit` takes the required "
+                "hooks out of the commit and the CI"
+            )
+        ]
+    return []
+
+
+def top_level_list(lines: list[Line], key: str) -> list[str] | None:
+    """Os valores da lista `key:` do topo, em fluxo (`[a, b]`) ou em bloco; `None` sem a chave."""
     for index, line in enumerate(lines):
-        if line.indent == 0 and line.content.startswith("default_stages:"):
-            value = line.content.removeprefix("default_stages:").strip()
+        if line.indent == 0 and line.content.startswith(f"{key}:"):
+            value = line.content.removeprefix(f"{key}:").strip()
             listed = (
                 value.strip("[]").split(",")
                 if value
                 else [item[0].content.removeprefix("-") for item in items(block(lines, index))]
             )
-            if not {unquote(stage) for stage in listed} & COMMIT_STAGES:
-                return [
-                    (
-                        f"{CONFIG}: `default_stages` without `pre-commit` takes the required "
-                        "hooks out of the commit and the CI"
-                    )
-                ]
-    return []
+            return [unquote(stage) for stage in listed]
+    return None
+
+
+def install_problems(lines: list[Line]) -> list[str]:
+    """O `pre-push` no `default_install_hook_types`: é onde o hook `audit` roda."""
+    installed = top_level_list(lines, "default_install_hook_types")
+    if installed is not None and PUSH_STAGE in installed:
+        return []
+    return [
+        (
+            f"{CONFIG}: `default_install_hook_types` without `{PUSH_STAGE}`: `pre-commit install` "
+            f"leaves out the hook where the required `{run_audit.HOOK}` runs"
+        )
+    ]
 
 
 def hook_problems(text: str) -> list[str]:
@@ -264,7 +288,7 @@ def hook_problems(text: str) -> list[str]:
         for hook in hooks
         if not hook.standards and hook.id in REQUIRED_HOOKS
     )
-    return problems + stages_problems(lines)
+    return problems + stages_problems(lines) + install_problems(lines)
 
 
 def skip_problems(skip: str) -> list[str]:

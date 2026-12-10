@@ -92,6 +92,21 @@
   pass_filenames: false
   always_run: true
 
+# A auditoria de dependências (pnpm audit a partir de `high`, pip-audit e cargo audit com
+# `--deny yanked`) no push: o push já exige rede, e vulnerabilidade nova aparece sem o lockfile mudar,
+# então roda sempre (`always_run`), no repo inteiro. As pastas vêm dos lockfiles versionados
+# (`pnpm-lock.yaml`, `uv.lock`, `Cargo.lock`), e a exceção é a do `.audit-exceptions.toml`, com motivo
+# e validade. As versões do pip-audit e do cargo-audit são as do `audit/tools.toml`; o cargo-audit é
+# da máquina (o hook diz como instalar). O `audit.yml` roda o mesmo script na CI. Obrigatório e só
+# com o `id` (hook `standards-version`), e o `pre-push` tem de estar no `default_install_hook_types`.
+- id: audit
+  name: audit (dependências vulneráveis, padrão da Welt Studio)
+  entry: hooks/run_audit.py
+  language: script
+  pass_filenames: false
+  always_run: true
+  stages: [pre-push, manual]
+
 # Confere no `pyproject.toml` do pacote Python as opções do padrão de testes (o pytest não herda
 # config, então não há cópia): na raiz, ou na pasta do pacote passada em `args` (ex.: `args: [backend]`).
 - id: pytest-base
@@ -152,8 +167,8 @@
 # A versão única do standards no projeto: uma entrada só dele no `.pre-commit-config.yaml`, com
 # todos os hooks, na tag `vX.Y.Z`, e os pacotes (`github:welt-studio/standards#<tag>&path:/<pasta>`
 # nos `package.json` e `pnpm-workspace.yaml` versionados) na mesma tag. E os hooks obrigatórios
-# (`REQUIRED_HOOKS` do `hooks/check_standards.py`: este, `jscpd-base` e `jscpd`) na entrada do
-# standards, só com o `id`, e em nenhum outro lugar.
+# (`REQUIRED_HOOKS` do `hooks/check_standards.py`: este, `jscpd-base`, `jscpd` e `audit`) na
+# entrada do standards, só com o `id`, e em nenhum outro lugar.
 - id: standards-version
   name: standards-version (versão única do padrão da Welt Studio)
   entry: hooks/check_standards.py

@@ -88,7 +88,7 @@ repos:
 
   ```yaml
   - repo: https://github.com/welt-studio/standards
-    rev: v9.1.0
+    rev: v10.0.0
     hooks:
       - id: large-files
         exclude: (^|/)pdf\.worker\.min\.mjs$ # o motivo
@@ -99,6 +99,8 @@ repos:
   (ligado pelo `:enablePreCommit` do preset) lê essa forma e atualiza o SHA e o comentário juntos.
 - **Testes no `pre-push`**: pytest (com `--cov` no `addopts`, ver "Testes (pytest)") e vitest
   (`vitest run --coverage`). O commit fica rápido; o push não sobe teste vermelho.
+- **Auditoria no `pre-push`**: o hook `audit` do standards (obrigatório), a mesma regra da CI. Ver
+  "Auditoria de dependências".
 - **CI**: `uv run pre-commit run --all-files --show-diff-on-failure` (todo hook do commit no repo
   inteiro), `uv run pre-commit run --hook-stage manual gitleaks-history` e os testes com cobertura
   (`uv run pytest`, `pnpm run test:coverage`), como o `.github/workflows/test.yml` deste repo.
@@ -131,17 +133,18 @@ transversal (um helper de `hooks/`, um ignore comum) é uma versão, e não uma 
 
   ```yaml
   - repo: https://github.com/welt-studio/standards
-    rev: v9.1.0
+    rev: v10.0.0
     hooks:
       - id: standards-version
       - id: jscpd-base
       - id: jscpd
+      - id: audit
       - id: ruff-base
       # ... os hooks de cada padrão (seções abaixo)
   ```
 
   ```json
-  "@welt-studio/eslint-config": "github:welt-studio/standards#v9.1.0&path:/eslint"
+  "@welt-studio/eslint-config": "github:welt-studio/standards#v10.0.0&path:/eslint"
   ```
 
   O hook `standards-version` reprova a segunda entrada, a tag por pacote da numeração antiga
@@ -150,12 +153,13 @@ transversal (um helper de `hooks/`, um ignore comum) é uma versão, e não uma 
   versão única é um PR no projeto, à mão (o Renovate não propõe a troca de família).
 
   E reprova o projeto sem um **hook obrigatório** na entrada do standards: hoje `standards-version`,
-  `jscpd-base` e `jscpd` (`REQUIRED_HOOKS` do `hooks/check_standards.py`, a única lista). O hook
+  `jscpd-base`, `jscpd` e `audit` (`REQUIRED_HOOKS` do `hooks/check_standards.py`, a única lista). O hook
   obrigatório vai só com o `id`: um `entry`, `exclude`, `files` ou `stages` próprio o desligaria
   calado, um `args` afrouxaria o jscpd (`--threshold`), e até o `name` reprova (uma regra só, sem
   lista de chave inofensiva). E não se declara fora da entrada (um `jscpd` local, por exemplo). O hook também reprova o
   item de hook sem `id` legível (escreva `- id: <hook>`, em bloco) e o `default_stages` do topo sem
-  `pre-commit`, que tiraria os obrigatórios do commit e da CI. Como um projeto sem o
+  `pre-commit`, que tiraria os obrigatórios do commit e da CI, e o `default_install_hook_types` sem
+  `pre-push`, que deixaria de instalar o gancho onde o `audit` roda. Como um projeto sem o
   `standards-version` não rodaria nada disso no commit, o `standards.yml` roda o mesmo script na
   versão do workflow, declarado o hook ou não (ver "CI dos projetos"). O Standards preflight (pré-teste antes do
   Release) roda o mesmo script com `--hooks-only`: o `rev` lá é um commit, então ele confere só os
@@ -187,7 +191,7 @@ Pacote em `eslint/`, instalado por tag do git (o repositório é público, entã
 precisa de token: máquina, CI e build Docker baixam como qualquer pacote):
 
 ```json
-"@welt-studio/eslint-config": "github:welt-studio/standards#v9.1.0&path:/eslint"
+"@welt-studio/eslint-config": "github:welt-studio/standards#v10.0.0&path:/eslint"
 ```
 
 A v5 quebra o CSS da v4: o `main.tsx` importa só o `./index.css`, e o CSS de pacote (as fontes do
@@ -259,7 +263,7 @@ que divergir, venha de onde vier (na raiz, ou na pasta do `pnpm-workspace.yaml` 
 
 ```yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v9.1.0
+  rev: v10.0.0
   hooks:
     - id: eslint-version
       args: [frontend] # só quando o workspace não está na raiz
@@ -388,7 +392,7 @@ mantém o `.python-version` da pasta do pacote Python igual a ele, como o `ruff-
 
 ```yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v9.1.0
+  rev: v10.0.0
   hooks:
     - id: python-base
       args: [backend] # a pasta do pacote Python (obrigatória; `.` na raiz)
@@ -460,7 +464,7 @@ cópia, mantida por um hook de pre-commit deste repo (`hooks/check_ruff.py`, que
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v9.1.0
+  rev: v10.0.0
   hooks:
     - id: ruff-base
     - id: ruff
@@ -531,10 +535,10 @@ promovem regras e mudam o estilo estável), e isso aparece na CI do próprio PR.
 A CI de padrão e de auditoria é a mesma em todo projeto, então mora aqui, como workflow
 reutilizável, e o projeto a chama na mesma versão do `rev` (o hook `standards-version` confere):
 
-| Workflow                          | O que roda                                                                                       |
-| --------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `.github/workflows/standards.yml` | os hooks do commit no repo inteiro, os hooks obrigatórios e o gitleaks no histórico              |
-| `.github/workflows/audit.yml`     | `pnpm audit` (a partir de `high`), `pip-audit` e `cargo audit` (binário pronto), com as exceções |
+| Workflow                          | O que roda                                                                          |
+| --------------------------------- | ----------------------------------------------------------------------------------- |
+| `.github/workflows/standards.yml` | os hooks do commit no repo inteiro, os hooks obrigatórios e o gitleaks no histórico |
+| `.github/workflows/audit.yml`     | o hook `audit` (`pnpm audit`, `pip-audit` e `cargo audit`), com as exceções         |
 
 Cada projeto tem um `ci.yml` só, sem gatilho no push da `main`: o PR já testou o commit que entra
 (merge só por squash, com a branch em dia), e rodar de novo na `main` dobrava os minutos. Um job
@@ -566,16 +570,13 @@ concurrency:
 jobs:
   standards:
     if: ${{ github.event_name != 'schedule' }}
-    uses: welt-studio/standards/.github/workflows/standards.yml@v9.1.0
+    uses: welt-studio/standards/.github/workflows/standards.yml@v10.0.0
     with:
       python-package: apps/api
       pnpm-dir: .
   audit:
-    uses: welt-studio/standards/.github/workflows/audit.yml@v9.1.0
+    uses: welt-studio/standards/.github/workflows/audit.yml@v10.0.0
     permissions: { contents: read, issues: write }
-    with:
-      pnpm-dir: .
-      python-packages: '["apps/api"]'
   # ... os jobs do projeto (testes, imagens), condicionados pelo `changes`
   ci:
     if: ${{ always() }}
@@ -586,12 +587,34 @@ jobs:
         run: exit 1
 ```
 
-A auditoria é obrigatória (PO, `2026-12-02`): vulnerabilidade alta ou crítica trava o merge. A
-exceção é uma lista só, no `.audit-exceptions.toml` da raiz, com `id`, `tool` (`pnpm`, `pip` ou
-`cargo`), `reason` e `expires` (data); vencida, ela reprova a auditoria até alguém corrigir a
-dependência ou renovar com motivo novo. O `pip-audit` e o `cargo audit` não informam a severidade e
-reprovam qualquer uma. O `cargo audit` reprova também crate retirado do registro (`yanked`); o `cargo deny` do
-projeto, se houver, fica com licenças, bans e fontes, sem `advisories`.
+### Auditoria de dependências
+
+A auditoria é obrigatória (PO, `2026-12-02`): vulnerabilidade alta ou crítica trava o merge. Ela é o
+hook `audit` (`hooks/run_audit.py`), obrigatório, que roda no **push** da máquina e, igual, no
+`audit.yml` da CI (o workflow baixa o standards na versão dele e roda o mesmo script, declarado o
+hook ou não). Assim nenhum push sai com vulnerabilidade conhecida, e a CI deixa de ser a primeira a
+avisar. Roda em todo push (`always_run`): advisory novo aparece sem o lockfile mudar, e o push já
+exige rede.
+
+- **Pastas**: as dos lockfiles versionados. `pnpm-lock.yaml` → `pnpm audit --audit-level high`;
+  `uv.lock` → `uv export` (todos os grupos e extras, sem o projeto) e `pip-audit --strict`, sem
+  instalar nada; `Cargo.lock` → `cargo audit --deny yanked`. Sem lista no projeto: o `audit.yml` não
+  tem `with:`.
+- **Pacote fora do PyPI** (dependência git, url ou pasta, como um stub de um commit do repo oficial):
+  o pip-audit não o resolve, então sai da conta, derivado do `uv.lock`, e o hook diz quais.
+- **Exceção**: uma lista só, no `.audit-exceptions.toml` da raiz, com `id`, `tool` (`pnpm`, `pip` ou
+  `cargo`), `reason` e `expires` (data, sem aspas); vencida, ela reprova a auditoria até alguém
+  corrigir a dependência ou renovar com motivo novo.
+- **Severidade**: o `pip-audit` e o `cargo audit` não a informam e reprovam qualquer uma. O
+  `cargo audit` reprova também crate retirado do registro (`yanked`); o `cargo deny` do projeto, se
+  houver, fica com licenças, bans e fontes, sem `advisories`.
+- **Ferramentas**: as versões do pip-audit e do cargo-audit são as do `audit/tools.toml` (a única
+  declaração; o Renovate as sobe). O pip-audit vem pelo `uv`; o pnpm é o do projeto. O cargo-audit
+  é da máquina, nos projetos com `Cargo.lock`: o hook confere a versão e, faltando ou diferente, diz
+  como instalar (`cargo install cargo-audit --version <versão> --locked`); na CI vem o binário pronto.
+- **Limite na CI**: o `audit.yml` prepara o pnpm (e o Node) do `devEngines` da pasta do primeiro
+  `pnpm-lock.yaml`, e audita as outras com ele, como antes. Projeto com duas pastas de pnpm em
+  versões diferentes precisa de mudança aqui; hoje nenhum tem.
 
 ### Projeto sem pacote Python
 
@@ -633,7 +656,7 @@ vai entre crases (o `doc_markdown` é do `pedantic`, e o `clippy.toml` é cópia
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v9.1.0
+  rev: v10.0.0
   hooks:
     - id: rust-base
       args: [.] # a pasta do Cargo.toml (obrigatória)
@@ -727,7 +750,7 @@ cast nem ignore para compensar tipo de lib.
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v9.1.0
+  rev: v10.0.0
   hooks:
     - id: pyright-base
     - id: pyright
@@ -793,7 +816,7 @@ No comichub, a troca levou o Pyright de 2374 para 1476 erros (2026-10-26).
 Pacote em `tsconfig/`, instalado por tag do git como o do ESLint:
 
 ```json
-"@welt-studio/tsconfig": "github:welt-studio/standards#v9.1.0&path:/tsconfig"
+"@welt-studio/tsconfig": "github:welt-studio/standards#v10.0.0&path:/tsconfig"
 ```
 
 ```jsonc
@@ -826,7 +849,7 @@ projeto, que não tem `.prettierrc`:
 ```json
 "prettier": "@welt-studio/prettier-config",
 "devDependencies": {
-  "@welt-studio/prettier-config": "github:welt-studio/standards#v9.1.0&path:/prettier"
+  "@welt-studio/prettier-config": "github:welt-studio/standards#v10.0.0&path:/prettier"
 }
 ```
 
@@ -844,7 +867,7 @@ Projeto em que o Prettier roda de dentro de uma pasta passa a pasta em `args`:
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v9.1.0
+  rev: v10.0.0
   hooks:
     - id: prettier-base
       args: [frontend] # só onde o Prettier roda de `frontend/`
@@ -876,7 +899,7 @@ publicação"): o `standards-version` reprova o projeto sem eles, com chave alé
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v9.1.0
+  rev: v10.0.0
   hooks:
     - id: jscpd-base
     - id: jscpd
@@ -956,7 +979,7 @@ o `onFail: "download"` evita isso, porque o pnpm troca de versão sozinho.
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v9.1.0
+  rev: v10.0.0
   hooks:
     - id: pnpm-base
       args: [frontend] # só onde o pnpm-workspace.yaml não está na raiz
@@ -987,7 +1010,7 @@ cópia: o projeto é dono do `[tool.pytest.ini_options]` e do `[tool.coverage]`,
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v9.1.0
+  rev: v10.0.0
   hooks:
     - id: pytest-base
       args: [backend] # a pasta do pacote Python, quando o pyproject.toml não está na raiz
@@ -1077,7 +1100,7 @@ o Renovate sobe) e o hook:
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v9.1.0
+  rev: v10.0.0
   hooks:
     - id: deptry
       args: [backend] # a pasta do pacote Python (obrigatória; `.` quando o pyproject.toml é o da raiz)

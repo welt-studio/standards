@@ -270,12 +270,27 @@
       datasourceTemplate: "npm",
     },
     {
-      // O `taiki-e/install-action` baixa o binário pronto da versão do `tool:` (o cargo-audit do
-      // `audit.yml` deste repo); a versão é a do crate.
+      // O `taiki-e/install-action` baixa o binário pronto da versão do `tool:`; a versão é a do crate.
+      // (O cargo-audit do `audit.yml` deste repo vem do `audit/tools.toml`, gerenciador abaixo.)
       description: "Ferramentas do Rust instaladas pelo `taiki-e/install-action`: `tool: <crate>@<versão>` nos workflows.",
       customType: "regex",
       managerFilePatterns: ["/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/"],
       matchStrings: ["tool: (?<depName>[a-z0-9_-]+)@(?<currentValue>\\d+(?:\\.\\d+)+)"],
+      datasourceTemplate: "crate",
+    },
+    {
+      // A única declaração das versões da auditoria (hook `audit` e `audit.yml` deste repo).
+      description: "pip-audit do hook `audit`: o `audit/tools.toml` deste repo.",
+      customType: "regex",
+      managerFilePatterns: ["/(^|/)audit/tools\\.toml$/"],
+      matchStrings: ['(?<depName>pip-audit) = "(?<currentValue>\\d+(?:\\.\\d+)+)"'],
+      datasourceTemplate: "pypi",
+    },
+    {
+      description: "cargo-audit do hook `audit`: o `audit/tools.toml` deste repo.",
+      customType: "regex",
+      managerFilePatterns: ["/(^|/)audit/tools\\.toml$/"],
+      matchStrings: ['(?<depName>cargo-audit) = "(?<currentValue>\\d+(?:\\.\\d+)+)"'],
       datasourceTemplate: "crate",
     },
   ],

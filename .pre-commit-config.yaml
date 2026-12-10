@@ -165,9 +165,17 @@ repos:
         pass_filenames: false
         always_run: true
 
-  # Testes - no push (não travam o commit).
+  # Testes e auditoria - no push (não travam o commit).
   - repo: local
     hooks:
+      # As dependências do repo (o `pnpm-lock.yaml` e o `uv.lock` da raiz), como o hook publicado.
+      - id: audit
+        name: audit (dependências vulneráveis, padrão da Welt Studio)
+        entry: hooks/run_audit.py
+        language: script
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push, manual]
       # Com a cobertura e o piso: o `--cov` está no `addopts` do `pyproject.toml`. Os testes também
       # conferem texto (as listas de ignores em `tests/test_ignores.py`, as versões do `uvx` em
       # `tests/test_tool_versions.py`), então o hook roda também quando só ele muda.
