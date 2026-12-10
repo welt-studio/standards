@@ -294,6 +294,22 @@
 
 ## DX (Developer Experience)
 
+### [Knip] O `ignoreBinaries: ["uvx"]` é escrito à mão em cada projeto
+
+- [ ] **Severidade**: Média · `2026-12-09`
+- **Arquivos**: `knip.json` do nebulai, welt-studio, pg-studio e comichub, e `frontend/knip.json` do
+  shapeshifter-studio
+- **Descrição**: os scripts de relatório do jscpd (`dead-code`, `complexity`) rodam com
+  `uvx jscpd@<versão>`, a forma que o padrão impõe (a regex do `uvx` no Renovate). O Knip acusa o
+  `uvx` como binário não listado, e cada projeto o aceita com a própria linha
+  `"ignoreBinaries": ["uvx"]` no `knip.json`. O mesmo valor fica em cinco lugares, e o projeto novo
+  só descobre que precisa dele quando o Knip reprova. Quem introduz o `uvx` é o padrão, então quem o
+  aceita também deveria ser o padrão.
+- **Sugestão**: publicar `@welt-studio/knip-config` (pasta `knip/`, mesma versão dos outros pacotes,
+  `tests/test_package_versions.py`) com o `ignoreBinaries` e o que for comum. Cada projeto passaria a
+  estender esse pacote, conferindo antes como o Knip 6 faz isso (um `knip.ts` que importa o pacote?).
+  Depois, subir os projetos e apagar a linha local.
+
 ### [jscpd] O hook repete o mapa de linguagem para extensão do jscpd
 
 - [ ] **Severidade**: Baixa · `2026-12-09`
