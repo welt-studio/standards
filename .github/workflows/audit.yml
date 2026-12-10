@@ -1,191 +1,86 @@
 # Workflow reutilizável: a auditoria de dependências de um projeto, obrigatória no PR (PO,
 # 2026-12-02: vulnerabilidade alta ou crítica trava o merge). O projeto chama este arquivo do `ci.yml`
-# dele, na mesma versão do `rev` do pre-commit:
+# dele, na mesma versão do `rev` do pre-commit, sem `with:`:
 #
 #   audit:
-#     uses: welt-studio/standards/.github/workflows/audit.yml@v7.4.0
+#     uses: welt-studio/standards/.github/workflows/audit.yml@v10.0.0
 #     permissions: { contents: read, issues: write } # a issue da rodada agendada vermelha
-#     with:
-#       pnpm-dir: .
-#       python-packages: '["apps/api"]'
-#       cargo-dirs: '[]'
 #
-# Exceção é uma lista só, no `.audit-exceptions.toml` da raiz do projeto, e cada uma tem motivo e
-# validade; vencida, a auditoria reprova até alguém corrigir ou renovar com novo motivo:
-#
-#   [[exception]]
-#   id = "GHSA-xxxx-xxxx-xxxx" # GHSA no pnpm, o id do pip-audit (PYSEC/GHSA), RUSTSEC no cargo
-#   tool = "pnpm" # pnpm, pip ou cargo
-#   reason = "sem versão corrigida; o código não usa a função afetada"
-#   expires = 2027-01-31
-#
-# O pnpm reprova a partir de `high`. O pip-audit e o cargo-audit não informam a severidade e reprovam
-# qualquer uma: é mais estrito que a regra, e a exceção resolve o caso baixo que não tem correção. O
-# cargo-audit também reprova crate retirado do registro (`--deny yanked`), que sem a opção só avisa:
-# a auditoria é a única dos projetos, e o `cargo deny` deles fica com licenças, bans e fontes.
+# A auditoria é o hook `audit` (`hooks/run_audit.py`), o mesmo que roda no push da máquina: as pastas
+# vêm dos lockfiles versionados, as exceções do `.audit-exceptions.toml` (motivo e validade) e as
+# versões do pip-audit e do cargo-audit do `audit/tools.toml`. Este workflow só prepara as
+# ferramentas e roda o script do standards na versão dele, declarado o hook no projeto ou não.
 #
 # Todo `uses:` fixado por SHA, com a versão no comentário ao lado; o Renovate atualiza os dois.
 name: Audit
 
 on:
   workflow_call:
-    inputs:
-      pnpm-dir:
-        description: "A pasta do `pnpm-workspace.yaml` (`.` na raiz); vazio sem pnpm"
-        required: false
-        type: string
-        default: ""
-      python-packages:
-        description: "As pastas dos pacotes Python (com `uv.lock`), em JSON"
-        required: false
-        type: string
-        default: "[]"
-      python-no-emit:
-        description: "Pacotes que o `uv export` deixa de fora (ex.: stubs fora do PyPI), separados por espaço"
-        required: false
-        type: string
-        default: ""
-      cargo-dirs:
-        description: "As pastas com `Cargo.lock`, em JSON"
-        required: false
-        type: string
-        default: "[]"
 
 permissions:
   contents: read
 
 jobs:
-  # Um job só, com um passo por ferramenta: cada job é cobrado em minutos inteiros, e as auditorias
-  # levam segundos (quatro jobs eram quatro minutos cobrados por menos de um de trabalho). Cada
-  # auditoria roda mesmo depois de outra vermelha (o log mostra tudo que reprova de uma vez), mas só se
-  # o preparo dela (checkout e a instalação da ferramenta) deu certo: uma falha de infraestrutura
-  # aparece uma vez, como ela mesma. O job termina vermelho se qualquer passo falhou.
+  # Um job só: cada job é cobrado em minutos inteiros, e as auditorias levam segundos. O script roda
+  # as três mesmo com uma vermelha (o log mostra tudo que reprova de uma vez).
   audit:
     name: Auditoria
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # O script do standards baixado abaixo: o `--setup` e a auditoria.
+      AUDIT: .standards/hooks/run_audit.py
     steps:
-      - id: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # A lista vira os ids de cada ferramenta. Entrada sem motivo, sem validade ou vencida reprova.
-      - id: exceptions
-        name: Exceções da auditoria
-        shell: python
-        run: |
-          import datetime, os, sys, tomllib
-          from pathlib import Path
-
-          path = Path(".audit-exceptions.toml")
-          entries = tomllib.loads(path.read_text(encoding="utf-8")).get("exception", []) if path.is_file() else []
-          today = datetime.date.today()
-          tools = {"pnpm": [], "pip": [], "cargo": []}
-          errors = []
-          for entry in entries:
-              name = entry.get("id", "?")
-              missing = [key for key in ("id", "tool", "reason", "expires") if not entry.get(key)]
-              if missing:
-                  errors.append(f"{name}: falta {', '.join(missing)}")
-              elif entry["tool"] not in tools:
-                  errors.append(f"{name}: tool {entry['tool']!r} fora de {', '.join(tools)}")
-              elif not isinstance(entry["expires"], datetime.date):
-                  errors.append(f"{name}: expires é uma data (2027-01-31), sem aspas")
-              elif entry["expires"] < today:
-                  errors.append(f"{name}: venceu em {entry['expires']} ({entry['reason']})")
-              else:
-                  tools[entry["tool"]].append(name)
-          for error in errors:
-              print(f"::error file=.audit-exceptions.toml::{error}")
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              for tool, ids in tools.items():
-                  output.write(f"{tool}={' '.join(ids)}\n")
-          sys.exit(1 if errors else 0)
-
-      # pnpm e Node do `devEngines`. O audit só lê o lockfile e o registry: nada é instalado.
-      - id: pnpm
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && inputs.pnpm-dir != '' }}
-        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with:
-          working-directory: ${{ inputs.pnpm-dir }}
-          install: false
-      - name: pnpm audit
-        if: ${{ !cancelled() && steps.pnpm.outcome == 'success' }}
-        working-directory: ${{ inputs.pnpm-dir }}
+      # O standards na versão deste workflow (como no `standards.yml`): sem ela (`job.workflow_*`
+      # vazio), o checkout cairia no repo do projeto, e reprova com o motivo.
+      - name: Versão deste workflow
         env:
-          IGNORED: ${{ steps.exceptions.outputs.pnpm }}
+          WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
+          WORKFLOW_SHA: ${{ job.workflow_sha }}
         run: |
-          args=()
-          for id in $IGNORED; do args+=(--ignore "$id"); done
-          pnpm audit --audit-level high "${args[@]}"
-
-      - id: uv
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && inputs.python-packages != '[]' }}
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+          if [ -z "$WORKFLOW_REPOSITORY" ] || [ -z "$WORKFLOW_SHA" ]; then
+            echo "::error::job.workflow_repository or job.workflow_sha is empty: cannot fetch the standards of this workflow"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .standards
+          persist-credentials: false
+          # Só o que o script lê: ele e os módulos dele, o `.python-version` e as versões.
+          sparse-checkout: |
+            hooks
+            python
+            audit
+      # O uv exato do padrão roda o script (e o `uv export` e o pip-audit dele).
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: "0.13.10"
-      # O binário pronto, em segundos: compilar o cargo-audit a cada rodada levava ~40 minutos.
-      - id: cargo
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && inputs.cargo-dirs != '[]' }}
+      # O Python do padrão para o `uv run` do script (e o do pip-audit), lido uma vez.
+      - name: Python do padrão
+        run: echo "UV_PYTHON=$(cat .standards/python/.python-version)" >> "$GITHUB_ENV"
+      # O que o projeto usa, pelos lockfiles versionados: o mesmo critério da auditoria.
+      - name: Ferramentas do projeto
+        id: setup
+        run: uv run --no-project "$AUDIT" --setup >> "$GITHUB_OUTPUT"
+      # pnpm e Node do `devEngines`. O audit só lê o lockfile e o registry: nada é instalado.
+      - if: ${{ steps.setup.outputs.pnpm-dir != '' }}
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          working-directory: ${{ steps.setup.outputs.pnpm-dir }}
+          install: false
+      # O binário pronto, em segundos (compilar o cargo-audit levava ~40 minutos), na versão do
+      # `audit/tools.toml`.
+      - if: ${{ steps.setup.outputs.cargo-audit != '' }}
         uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
-          tool: cargo-audit@0.23.0
-      # As auditorias por pasta, cada uma de dentro da pasta (com a config de uv do pacote): uma pasta
-      # vermelha não para as outras, e lista que não é JSON reprova (o laço vazio passaria sem auditar
-      # nada). O pip-audit audita o lock exportado, sem instalar: nada compila do source, e o próprio
-      # pacote (editável, fora do PyPI) não entra; todos os grupos e extras, o que roda na CI e no dev.
-      - name: pip-audit e cargo audit
-        if: ${{ !cancelled() && (steps.uv.outcome == 'success' || steps.cargo.outcome == 'success') }}
-        env:
-          PIP_READY: ${{ steps.uv.outcome == 'success' }}
-          CARGO_READY: ${{ steps.cargo.outcome == 'success' }}
-          PACKAGES: ${{ inputs.python-packages }}
-          DIRS: ${{ inputs.cargo-dirs }}
-          IGNORED_PIP: ${{ steps.exceptions.outputs.pip }}
-          IGNORED_CARGO: ${{ steps.exceptions.outputs.cargo }}
-          NO_EMIT: ${{ inputs.python-no-emit }}
-        run: |
-          rc=0
-          # Roda o comando em cada pasta da lista JSON.
-          each() {
-            local tool=$1 list=$2 dirs dir
-            shift 2
-            if ! dirs=$(jq -r 'if type == "array" then .[] else error("not a list") end' <<<"$list"); then
-              echo "::error::$tool: a lista de pastas não é uma lista JSON: $list"
-              rc=1
-              return
-            fi
-            while IFS= read -r dir; do
-              [ -n "$dir" ] || continue # lista vazia: o `<<<` ainda entrega uma linha
-              echo "::group::$tool ($dir)"
-              if (cd "$dir" && "$@"); then
-                echo "::endgroup::"
-              else
-                echo "::endgroup::"
-                echo "::error::$tool reprovou em $dir"
-                rc=1
-              fi
-            done <<<"$dirs"
-          }
-          # Com `&&`: dentro do `if` do `each`, o `set -e` não vale, e um export que falha seguiria.
-          pip_audit() {
-            local requirements
-            requirements=$(mktemp) \
-              && uv export --frozen --all-groups --all-extras --no-emit-project --no-hashes \
-                "${no_emit[@]}" --format requirements-txt -o "$requirements" \
-              && uvx pip-audit@2.10.1 --strict --disable-pip --no-deps "${pip_ignore[@]}" -r "$requirements"
-          }
-          no_emit=() pip_ignore=() cargo_ignore=()
-          for name in $NO_EMIT; do no_emit+=(--no-emit-package "$name"); done
-          for id in $IGNORED_PIP; do pip_ignore+=(--ignore-vuln "$id"); done
-          for id in $IGNORED_CARGO; do cargo_ignore+=(--ignore "$id"); done
-          if [ "$PIP_READY" = true ]; then
-            each pip-audit "$PACKAGES" pip_audit
-          fi
-          if [ "$CARGO_READY" = true ]; then
-            each "cargo audit" "$DIRS" cargo audit --file Cargo.lock --deny yanked "${cargo_ignore[@]}"
-          fi
-          exit "$rc"
+          tool: cargo-audit@${{ steps.setup.outputs.cargo-audit }}
+      - name: Auditoria (hook audit)
+        run: uv run --no-project "$AUDIT"
 
   # Rodada agendada vermelha não notifica ninguém: a issue é o aviso. Ela é aberta (ou reaberta, com
   # um comentário) quando a auditoria fica vermelha; enquanto continua aberta, as rodadas diárias

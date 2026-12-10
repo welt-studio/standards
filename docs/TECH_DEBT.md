@@ -294,6 +294,20 @@
 
 ## DX (Developer Experience)
 
+### [standards-version] O gancho que o `audit` exige instalado é uma constante, não vem do `stages` dele
+
+- [ ] **Severidade**: Baixa · `2026-12-10`
+- **Arquivos**: `hooks/check_standards.py` (`PUSH_STAGE`, `install_problems`), `.pre-commit-hooks.yaml`
+- **Descrição**: achado no `/simplify` da v10.0.0. O `standards-version` reprova o
+  `default_install_hook_types` sem `pre-push`, porque é onde o hook obrigatório `audit` roda. O
+  estágio está escrito como constante, e o elo com o `stages` do hook publicado é um teste
+  (`test_the_repo_runs_the_published_hook`). O próximo hook obrigatório num gancho diferente
+  (`commit-msg`, por exemplo) pediria outra constante, outra função e outro teste.
+- **Sugestão**: ler o `stages` de cada id do `REQUIRED_HOOKS` no `.pre-commit-hooks.yaml` (que
+  existe no clone do pre-commit e no checkout esparso da CI) e exigir no `default_install_hook_types`
+  o gancho de cada um (fora o `manual`). O `stages_problems` do commit cabe na mesma regra. Fazer
+  quando entrar o segundo hook obrigatório fora do commit.
+
 ### [Knip] O `ignoreBinaries: ["uvx"]` é escrito à mão em cada projeto
 
 - [ ] **Severidade**: Média · `2026-12-09`

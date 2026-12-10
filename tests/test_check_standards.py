@@ -118,19 +118,24 @@ def test_reusable_workflow_follows_the_rev(ref: str) -> None:
     )
 
 
-REQUIRED = """\
+INSTALL = "default_install_hook_types: [pre-commit, commit-msg, pre-push]\n"
+MINIMAL = (
+    INSTALL
+    + """\
 repos:
   - repo: https://github.com/welt-studio/standards
     rev: v9.0.0
     hooks:
       - id: standards-version
-      - id: jscpd-base # a cópia
+      - id: jscpd-base
       - id: jscpd
-  - repo: local
-    hooks:
-      - id: knip
-        entry: pnpm run knip
+      - id: audit
 """
+)
+# A config com os obrigatórios e mais: um comentário no item e um repo local depois.
+REQUIRED = MINIMAL.replace("      - id: jscpd-base\n", "      - id: jscpd-base # a cópia\n") + (
+    "  - repo: local\n    hooks:\n      - id: knip\n        entry: pnpm run knip\n"
+)
 
 
 def test_required_hooks_pass() -> None:
@@ -225,17 +230,6 @@ def test_required_hooks_wait_for_the_single_entry() -> None:
     assert check_standards.hook_problems(REQUIRED + second + "      - id: deptry\n") == []
 
 
-MINIMAL = """\
-repos:
-  - repo: https://github.com/welt-studio/standards
-    rev: v9.0.0
-    hooks:
-      - id: standards-version
-      - id: jscpd-base
-      - id: jscpd
-"""
-
-
 def test_config_with_only_the_standards_entry_passes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -312,20 +306,53 @@ def test_default_stages_keep_the_commit(stages: str, fails: bool) -> None:
     assert check_standards.hook_problems(stages + MINIMAL) == expected
 
 
-def test_workflow_runs_files_of_this_repo() -> None:
-    """O `standards.yml` roda o script e lê o `.python-version` deste repo (em `.standards`)."""
-    workflow = (sync_base.ROOT / ".github/workflows/standards.yml").read_text(encoding="utf-8")
-    paths = re.findall(r"\.standards/([\w./-]+)", workflow)
-    assert "hooks/check_standards.py" in paths
+@pytest.mark.parametrize(
+    ("installed", "fails"),
+    [
+        (INSTALL, False),
+        ("default_install_hook_types:\n  - pre-commit\n  - 'pre-push'\n", False),
+        ("default_install_hook_types: [pre-commit, commit-msg]\n", True),
+        ("", True),
+    ],
+)
+def test_the_push_hook_is_installed(installed: str, fails: bool) -> None:
+    """Sem o `pre-push` no `default_install_hook_types`, o `pre-commit install` não instala o gancho
+    em que o `audit` obrigatório roda."""
+    text = MINIMAL.removeprefix(INSTALL)
+    expected = (
+        [
+            (
+                ".pre-commit-config.yaml: `default_install_hook_types` without `pre-push`: "
+                "`pre-commit install` leaves out the hook where the required `audit` runs"
+            )
+        ]
+        if fails
+        else []
+    )
+    assert check_standards.hook_problems(installed + text) == expected
+
+
+@pytest.mark.parametrize(
+    ("workflow", "script"),
+    [("standards.yml", "hooks/check_standards.py"), ("audit.yml", "hooks/run_audit.py")],
+)
+def test_workflow_runs_files_of_this_repo(workflow: str, script: str) -> None:
+    """O workflow reutilizável roda o script e lê o `.python-version` deste repo (em `.standards`),
+    na versão dele, e só cita o que existe aqui."""
+    text = (sync_base.ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8")
+    paths = re.findall(r"\.standards/([\w./-]+)", text)
+    assert script in paths
     assert [path for path in paths if not (sync_base.ROOT / path).is_file()] == []
 
 
 def test_list_at_the_key_indent_is_read() -> None:
     """A lista de uma chave na indentação dela, como o `pre-commit sample-config` escreve."""
     text = (
+        "default_install_hook_types:\n- pre-commit\n- pre-push\n"
         "default_stages:\n- pre-commit\nrepos:\n"
         "-   repo: https://github.com/welt-studio/standards\n    rev: v9.0.0\n    hooks:\n"
         "    -   id: standards-version\n    -   id: jscpd-base\n    -   id: jscpd\n"
+        "    -   id: audit\n"
         "-   repo: local\n    hooks:\n    -   id: knip\n        entry: pnpm run knip\n"
     )
     assert check_standards.hook_problems(text) == []

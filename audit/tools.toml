@@ -1,0 +1,6 @@
+# As versões das ferramentas da auditoria de dependências (hook `audit`, `hooks/run_audit.py`): a
+# única declaração delas. O hook lê daqui na máquina, e o `audit.yml` lê daqui para instalar o
+# cargo-audit na CI. O Renovate sobe as duas (`customManagers` do `renovate/default.json5`).
+# O pnpm é o do projeto (`devEngines`), e o uv é pré-requisito do padrão.
+pip-audit = "2.10.1"
+cargo-audit = "0.23.0"

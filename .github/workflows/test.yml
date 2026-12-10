@@ -49,6 +49,11 @@ jobs:
       # chegou aos projetos sem ninguém ver.
       - name: Auditoria das dependências (pnpm)
         run: pnpm audit
+      # O hook `audit` publicado, no repo: o `uv.lock` (pip-audit) e de novo o pnpm, a partir de
+      # `high`. O passo acima fica, mais estrito: o padrão inteiro sai daqui para todo projeto.
+      - name: Auditoria das dependências (hook audit)
+        if: ${{ !cancelled() }}
+        run: uv run pre-commit run --hook-stage manual audit --all-files
       # Os passos seguintes rodam mesmo com a auditoria vermelha: advisory novo numa dependência não
       # pode esconder o resultado dos hooks e dos testes do commit (foi assim que a `eslint-v6.1.1`
       # saiu de um commit em que os hooks nem rodaram).

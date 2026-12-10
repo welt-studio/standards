@@ -50,6 +50,7 @@ known_first_party = [
     "parsed",
     "pyproject",
     "repo",
+    "run_audit",
     "sync_base",
     "workflows",
 ]
