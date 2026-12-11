@@ -80,6 +80,7 @@ const EXPECTED = {
   "apps/web/src/lib/unbound.test.ts": ["vitest/unbound-method"],
   "apps/web/src/lib/no-expect.test.ts": ["vitest/expect-expect"],
   "apps/web/src/lib/script-url.ts": ["no-script-url"],
+  "apps/web/src/lib/many-params.ts": ["welt/max-params"],
   "apps/web/src/lib/render-naming.test.ts": ["testing-library/render-result-naming-convention"],
 };
 

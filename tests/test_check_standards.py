@@ -306,6 +306,94 @@ def test_default_stages_keep_the_commit(stages: str, fails: bool) -> None:
     assert check_standards.hook_problems(stages + MINIMAL) == expected
 
 
+def manifest(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str) -> None:
+    """Troca o manifesto publicado por `text`, com os obrigatórios que ele não cita sem `stages`."""
+    listed = {line.split("id:")[1].strip() for line in text.splitlines() if "- id:" in line}
+    others = "".join(
+        f"- id: {hook}\n" for hook in check_standards.REQUIRED_HOOKS if hook not in listed
+    )
+    path = tmp_path / ".pre-commit-hooks.yaml"
+    path.write_text(others + text, encoding="utf-8")
+    monkeypatch.setattr(check_standards, "MANIFEST", path)
+
+
+@pytest.mark.parametrize(
+    "stages",
+    [
+        "  stages: [pre-push, manual]\n",
+        "  stages:\n    - pre-push\n    - manual\n",
+        "  stages:\n  - 'pre-push'\n  - manual\n",
+    ],
+)
+def test_the_stages_of_the_manifest_are_read_in_any_list_form(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stages: str
+) -> None:
+    manifest(tmp_path, monkeypatch, f"- id: audit\n  name: x\n{stages}")
+    assert check_standards.published_stages()["audit"] == ["pre-push", "manual"]
+
+
+def test_hooks_on_the_same_stage_are_all_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    manifest(
+        tmp_path,
+        monkeypatch,
+        "- id: jscpd\n  stages: [pre-push]\n- id: audit\n  stages: [pre-push, manual]\n",
+    )
+    text = MINIMAL.removeprefix(INSTALL)
+    assert check_standards.hook_problems(text) == [
+        (
+            ".pre-commit-config.yaml: `default_install_hook_types` without `pre-push`: "
+            "`pre-commit install` leaves out the hook where the required `jscpd`, `audit` runs"
+        )
+    ]
+
+
+def test_a_required_hook_missing_from_the_manifest_is_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / ".pre-commit-hooks.yaml"
+    path.write_text("- id: standards-version\n- id: jscpd-base\n- id: jscpd\n", encoding="utf-8")
+    monkeypatch.setattr(check_standards, "MANIFEST", path)
+    assert check_standards.hook_problems(MINIMAL) == [
+        ".pre-commit-hooks.yaml: required hook `audit` is not published by the standards"
+    ]
+
+
+ESLINT = "  - repo: local\n    hooks:\n      - id: eslint\n        entry: pnpm run lint:files\n"
+
+
+@pytest.mark.parametrize(
+    ("extra", "fails"),
+    [
+        ("        require_serial: true\n", False),
+        ("        require_serial: 'true'\n", False),
+        ("        require_serial: false\n", True),
+        ("", True),
+    ],
+)
+def test_the_eslint_hook_runs_serially(extra: str, fails: bool) -> None:
+    """Em paralelo, o pre-commit abre um ESLint tipado por CPU: o hook `eslint` do projeto declara
+    `require_serial: true`."""
+    expected = (
+        [
+            (
+                ".pre-commit-config.yaml: hook `eslint` without `require_serial: true`: pre-commit "
+                "would run one typed ESLint per CPU (~1.5 GB each)"
+            )
+        ]
+        if fails
+        else []
+    )
+    assert check_standards.hook_problems(MINIMAL + ESLINT + extra) == expected
+
+
+def test_a_hook_named_eslint_in_another_place_is_not_the_projects() -> None:
+    """Só o hook local do projeto: o `eslint-version` do standards não é ele."""
+    text = MINIMAL.replace("      - id: audit\n", "      - id: audit\n      - id: eslint-version\n")
+    assert check_standards.hook_problems(text) == []
+
+
 @pytest.mark.parametrize(
     ("installed", "fails"),
     [
@@ -343,6 +431,31 @@ def test_workflow_runs_files_of_this_repo(workflow: str, script: str) -> None:
     paths = re.findall(r"\.standards/([\w./-]+)", text)
     assert script in paths
     assert [path for path in paths if not (sync_base.ROOT / path).is_file()] == []
+
+
+# A conferência da versão do workflow, no `if` de cada passo que usa o standards baixado.
+VERSION_GUARD = "steps.workflow-version.outcome == 'success'"
+
+
+def test_every_step_on_the_downloaded_standards_waits_for_the_version_check() -> None:
+    """No `standards.yml`, os passos rodam mesmo depois de um vermelho (`!cancelled()`): o passo que
+    baixa ou usa o standards da versão do workflow sem a conferência dela rodaria, com a versão
+    vazia, sobre o checkout errado."""
+    text = (sync_base.ROOT / ".github/workflows/standards.yml").read_text(encoding="utf-8")
+    steps = re.split(r"\n(?=      - )", text)
+    users = [
+        step
+        for step in steps
+        if ("job.workflow_repository" in step or ".standards/" in step)
+        and "id: workflow-version" not in step
+    ]
+    assert len(users) >= 2
+    guards = [re.search(r"^ +if: (.*)$", step, re.MULTILINE) for step in users]
+    assert [
+        step.splitlines()[0]
+        for step, guard in zip(users, guards, strict=True)
+        if guard is None or VERSION_GUARD not in guard[1]
+    ] == []
 
 
 def test_list_at_the_key_indent_is_read() -> None:

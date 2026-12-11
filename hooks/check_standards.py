@@ -49,9 +49,14 @@ MANIFESTS = ("package.json", "pnpm-workspace.yaml")
 # Os hooks que todo projeto declara na entrada do standards, só com o `id`: a única declaração da
 # lista (o `--skip` da CI também a lê). Este primeiro, porque sem ele nada daqui roda no commit.
 REQUIRED_HOOKS = (HOOK, sync_base.hook_id(sync_base.JSCPD), sync_base.JSCPD, run_audit.HOOK)
-# O gancho do git em que a auditoria roda: sem ele no `default_install_hook_types`, o
-# `pre-commit install` não o instala e o hook obrigatório nunca roda na máquina.
-PUSH_STAGE = "pre-push"
+# Os hooks do padrão como o pre-commit os publica: o `stages` de cada um diz que gancho o projeto
+# tem de instalar.
+MANIFEST = sync_base.ROOT / ".pre-commit-hooks.yaml"
+# O estágio que só roda chamado à mão: não pede gancho instalado.
+MANUAL_STAGE = "manual"
+# O hook local que roda o ESLint nos projetos: em paralelo, o pre-commit abriria um ESLint tipado
+# por CPU (cada um com o programa TypeScript inteiro, ~1,5 GB), o que já travou a máquina.
+ESLINT_HOOK = "eslint"
 # Os estágios em que o commit e a CI (`pre-commit run`) rodam; `commit` é o nome antigo.
 COMMIT_STAGES = frozenset({"pre-commit", "commit"})
 # A linha que abre uma entrada de `repos:`, com a url.
@@ -109,7 +114,7 @@ class Hook:
     chaves além do `id`."""
 
     id: str | None
-    keys: frozenset[str]
+    fields: dict[str, str]
     standards: bool
 
 
@@ -186,7 +191,7 @@ def parse_item(lines: list[Line], standards: bool) -> Hook:
             if (match := KEY.match(content))
         }
     hook_id = fields.pop("id", "") or None
-    return Hook(hook_id, frozenset(fields), standards)
+    return Hook(hook_id, fields, standards)
 
 
 def repo_hooks(entry: list[Line]) -> list[Hook]:
@@ -197,7 +202,7 @@ def repo_hooks(entry: list[Line]) -> list[Hook]:
     for index, line in enumerate(entry):
         if line.content.startswith("hooks:"):
             if line.content.removeprefix("hooks:").strip() not in ("", "[]"):
-                return [Hook(None, frozenset(), standards)]
+                return [Hook(None, {}, standards)]
             return [parse_item(item, standards) for item in items(block(entry, index))]
     return []
 
@@ -216,7 +221,7 @@ def parse_hooks(lines: list[Line]) -> list[Hook]:
 def stages_problems(lines: list[Line]) -> list[str]:
     """O `default_stages` do topo sem o estágio do commit: tiraria do commit e da CI todo hook sem
     `stages` próprio, os obrigatórios inclusive."""
-    listed = top_level_list(lines, "default_stages")
+    listed = key_list(lines, "default_stages")
     if listed is not None and not set(listed) & COMMIT_STAGES:
         return [
             (
@@ -227,30 +232,68 @@ def stages_problems(lines: list[Line]) -> list[str]:
     return []
 
 
-def top_level_list(lines: list[Line], key: str) -> list[str] | None:
-    """Os valores da lista `key:` do topo, em fluxo (`[a, b]`) ou em bloco; `None` sem a chave."""
+def key_list(lines: list[Line], key: str, indent: int = 0) -> list[str] | None:
+    """Os valores da lista `key:` na coluna `indent` (o topo, sem ela), em fluxo (`[a, b]`) ou em
+    bloco; `None` sem a chave."""
     for index, line in enumerate(lines):
-        if line.indent == 0 and line.content.startswith(f"{key}:"):
+        if line.indent == indent and line.content.startswith(f"{key}:"):
             value = line.content.removeprefix(f"{key}:").strip()
             listed = (
                 value.strip("[]").split(",")
                 if value
                 else [item[0].content.removeprefix("-") for item in items(block(lines, index))]
             )
-            return [unquote(stage) for stage in listed]
+            return [unquote(entry) for entry in listed if entry.strip()]
     return None
 
 
+def published_stages() -> dict[str, list[str] | None]:
+    """O `stages` de cada hook do manifesto publicado (`None`: sem a chave, o padrão do
+    pre-commit)."""
+    stages: dict[str, list[str] | None] = {}
+    for item in items(meaningful_lines(MANIFEST.read_text(encoding="utf-8"))):
+        hook = parse_item(item, standards=True)
+        if hook.id is not None:
+            keys = item[1:]
+            stages[hook.id] = key_list(keys, "stages", keys[0].indent) if keys else None
+    return stages
+
+
 def install_problems(lines: list[Line]) -> list[str]:
-    """O `pre-push` no `default_install_hook_types`: é onde o hook `audit` roda."""
-    installed = top_level_list(lines, "default_install_hook_types")
-    if installed is not None and PUSH_STAGE in installed:
-        return []
+    """O `default_install_hook_types` com o gancho de cada hook obrigatório que não roda no commit
+    (pelo `stages` dele no manifesto publicado; o `manual` não pede gancho): sem ele, o
+    `pre-commit install` deixa esse hook sem rodar na máquina."""
+    published = published_stages()
+    needed: dict[str, list[str]] = {}
+    for hook_id in REQUIRED_HOOKS:
+        for stage in published.get(hook_id) or []:
+            if stage not in COMMIT_STAGES and stage != MANUAL_STAGE:
+                needed.setdefault(stage, []).append(hook_id)
+    installed = key_list(lines, "default_install_hook_types") or []
+    unpublished = [
+        f"{MANIFEST.name}: required hook `{hook_id}` is not published by the standards"
+        for hook_id in REQUIRED_HOOKS
+        if hook_id not in published
+    ]
+    return unpublished + [
+        f"{CONFIG}: `default_install_hook_types` without `{stage}`: `pre-commit install` "
+        f"leaves out the hook where the required {', '.join(f'`{h}`' for h in hook_ids)} runs"
+        for stage, hook_ids in needed.items()
+        if stage not in installed
+    ]
+
+
+def serial_problems(hooks: list[Hook]) -> list[str]:
+    """O hook local do ESLint com `require_serial: true`."""
     return [
         (
-            f"{CONFIG}: `default_install_hook_types` without `{PUSH_STAGE}`: `pre-commit install` "
-            f"leaves out the hook where the required `{run_audit.HOOK}` runs"
+            f"{CONFIG}: hook `{ESLINT_HOOK}` without `require_serial: true`: "
+            "pre-commit would run one typed ESLint per CPU (~1.5 GB each)"
         )
+        for hook in hooks
+        if not hook.standards
+        and hook.id == ESLINT_HOOK
+        and hook.fields.get("require_serial", "").lower() != "true"
     ]
 
 
@@ -278,9 +321,9 @@ def hook_problems(text: str) -> list[str]:
     )
     problems.extend(
         f"{CONFIG}: required hook `{hook.id}` takes no key besides `id` (found: "
-        f"{', '.join(f'`{key}`' for key in sorted(hook.keys))})"
+        f"{', '.join(f'`{key}`' for key in sorted(hook.fields))})"
         for hook in hooks
-        if hook.standards and hook.id in REQUIRED_HOOKS and hook.keys
+        if hook.standards and hook.id in REQUIRED_HOOKS and hook.fields
     )
     problems.extend(
         f"{CONFIG}: required hook `{hook.id}` declared outside the standards entry "
@@ -288,7 +331,7 @@ def hook_problems(text: str) -> list[str]:
         for hook in hooks
         if not hook.standards and hook.id in REQUIRED_HOOKS
     )
-    return problems + stages_problems(lines) + install_problems(lines)
+    return problems + stages_problems(lines) + install_problems(lines) + serial_problems(hooks)
 
 
 def skip_problems(skip: str) -> list[str]:

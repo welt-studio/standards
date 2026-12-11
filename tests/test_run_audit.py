@@ -283,8 +283,8 @@ def test_the_workflow_reads_only_what_setup_prints(
 
 
 def test_the_repo_runs_the_published_hook() -> None:
-    """O `audit` do `.pre-commit-config.yaml` deste repo é o publicado, e ele roda no estágio que o
-    `standards-version` exige instalado."""
+    """O `audit` do `.pre-commit-config.yaml` deste repo é o publicado, e o `standards-version`
+    exige instalado o gancho em que ele roda, lido do manifesto."""
     published = manifest_hooks()[run_audit.HOOK]
     assert hooks_in(".pre-commit-config.yaml")[run_audit.HOOK] == published
-    assert check_standards.PUSH_STAGE in published["stages"]
+    assert check_standards.published_stages()[run_audit.HOOK] == ["pre-push", "manual"]

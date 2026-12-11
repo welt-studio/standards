@@ -27,21 +27,6 @@
   3. publicar a `eslint-v6.1.1` e conferir que o `pnpm audit` da CI passou. Os alertas do
      Dependabot estão desligados: a verificação é a auditoria, não o GitHub.
 
-### [Cargo] `pin-project-lite` 0.2.19 entrou antes dos 7 dias da política (exceção do PO)
-
-- [ ] **Severidade**: Média · `2026-12-03`
-- **Arquivos**: nos projetos, `Cargo.lock` (nebul-ai `packages/desktop/src-tauri`, ylem; o
-  hyleumworks-studio quando migrar)
-- **Descrição**: a `v7.4.0` faz o `cargo audit` reprovar crate retirado do registro
-  (`--deny yanked`). O autor do `pin-project-lite` retirou todas as versões até a 0.2.18, e a única
-  válida é a 0.2.19, de `2026-12-02`. Ele não é dependência direta de nenhum projeto (vem do tokio,
-  hyper, reqwest, tracing, futures), então não há troca. O PO decidiu (`2026-12-03`) subir hoje,
-  com todos os projetos alinhados na `v7.4.0`, em vez de esperar o `2026-12-09`. Custo: a versão tem
-  um dia, e a regra dos 7 dias existe para não pegar versão nova com defeito ou comprometida.
-- **Sugestão**: em `2026-12-09` (a 0.2.19 completa 7 dias), conferir se ela continua válida e sem
-  aviso no RustSec, e mover esta entrada para o histórico. Se sair uma 0.2.20 por defeito, subir
-  pela política normal.
-
 ### [pre-commit] Projetos sem o `gitleaks-history`: segredo com `--no-verify` chega à `main`
 
 - [ ] **Severidade**: Alta · `2026-11-18`
@@ -117,17 +102,6 @@
   imagem e validar o docker-compose em PR que mexe neles (o pg-studio já monta desde
   `2026-11-16`), e o nebulai roda o padrão inteiro no PR. Enquanto isso não acontece, o deploy
   quebrado aparece no próprio deploy, e o PR que o causou está no histórico do Renovate.
-
-### [CI] Condição da versão do workflow repetida em cada passo do `standards.yml`
-
-- [ ] **Severidade**: Baixa · `2026-12-08`
-- **Arquivos**: `.github/workflows/standards.yml`
-- **Descrição**: o checkout do standards e o passo "Hooks obrigatórios do padrão" repetem
-  `steps.workflow-version.outcome == 'success'`. Um passo novo que dependa da pasta `.standards`
-  pode esquecer a condição, e nada reprova: com a versão vazia, ele rodaria sobre o checkout errado.
-  Achado no `/simplify` dos achados do review.
-- **Sugestão**: um teste no molde do `test_workflow_runs_files_of_this_repo` que reprove passo
-  que use `.standards/` sem a condição; ou juntar checagem, checkout e execução num passo só.
 
 ## Arquitetura / Design
 
@@ -283,6 +257,23 @@
   `eslint/test/fixture/apps/web/src/lib/mixin-base.ts` prova a correção: com a regra religada, ele
   tem de passar.
 
+### [ESLint] Rotas por arquivo só escritas no README: o router manual passa no lint
+
+- [ ] **Severidade**: Média · `2026-12-10`
+- **Arquivos**: `eslint/architecture.mjs`, `README.md` (estrutura do app Vite)
+- **Descrição**: o README define as rotas como as rotas por arquivo do TanStack Router
+  (`createFileRoute`, `routeTree.gen.ts` gerado pelo `@tanstack/router-plugin`), mas a arquitetura
+  do ESLint só confere a pasta `routes/` (`boundaries`) e o tamanho dos arquivos dela
+  (`welt/thin-routes`). Um router manual (`createRoute`/`createRootRoute` em `app/router.tsx`)
+  passa zerado: o shapeshifter-studio ficou assim até `2026-12-10`, com um `CLAUDE.md` que
+  contradizia o padrão, e só uma leitura do README pegou.
+- **Sugestão**: no `architecture.mjs`, para `framework: "vite"`, reprovar `createRoute` e
+  `createRootRoute` em `src/` (`no-restricted-imports` dos dois nomes de
+  `@tanstack/react-router`), deixando `createFileRoute` e `createRootRouteWithContext`. Fixture de
+  teste com um router manual que reprova. Conferir antes nos projetos (testes que montam um router
+  de uma rota, como o `render-screen.tsx` do flowbit, usam `createRoute`: a regra vale fora dos
+  testes, ou o helper ganha exceção nomeada).
+
 ## Performance
 
 ### [CI] O passo dos hooks obrigatórios baixa um Python inteiro em projeto sem pacote Python
@@ -294,19 +285,19 @@
 
 ## DX (Developer Experience)
 
-### [standards-version] O gancho que o `audit` exige instalado é uma constante, não vem do `stages` dele
+### [ESLint] O hook `eslint` é declarado à mão em cada projeto, e o standards só confere uma chave dele
 
 - [ ] **Severidade**: Baixa · `2026-12-10`
-- **Arquivos**: `hooks/check_standards.py` (`PUSH_STAGE`, `install_problems`), `.pre-commit-hooks.yaml`
-- **Descrição**: achado no `/simplify` da v10.0.0. O `standards-version` reprova o
-  `default_install_hook_types` sem `pre-push`, porque é onde o hook obrigatório `audit` roda. O
-  estágio está escrito como constante, e o elo com o `stages` do hook publicado é um teste
-  (`test_the_repo_runs_the_published_hook`). O próximo hook obrigatório num gancho diferente
-  (`commit-msg`, por exemplo) pediria outra constante, outra função e outro teste.
-- **Sugestão**: ler o `stages` de cada id do `REQUIRED_HOOKS` no `.pre-commit-hooks.yaml` (que
-  existe no clone do pre-commit e no checkout esparso da CI) e exigir no `default_install_hook_types`
-  o gancho de cada um (fora o `manual`). O `stages_problems` do commit cabe na mesma regra. Fazer
-  quando entrar o segundo hook obrigatório fora do commit.
+- **Arquivos**: `hooks/check_standards.py` (`ESLINT_HOOK`, `serial_problems`), o
+  `.pre-commit-config.yaml` de cada projeto com frontend
+- **Descrição**: achado no `/simplify` da v10.1.0. Desde a v10.1.0 o `standards-version` reprova o
+  hook local `eslint` sem `require_serial: true`. É uma chave conferida de um hook que cada projeto
+  escreve à mão (`entry`, `files`, `types_or` variam), então a próxima regra dele (outra chave, outro
+  limite) pede mais uma conferência.
+- **Sugestão**: publicar o hook do ESLint no `.pre-commit-hooks.yaml` do standards, com o
+  `require_serial: true` declarado uma vez, e o projeto só declarar o `id` (com a pasta do frontend,
+  se não for a raiz, como o `eslint-version`). Aí a conferência sai. Custo: mudar o modelo de hook
+  local dos 6 projetos com frontend.
 
 ### [Knip] O `ignoreBinaries: ["uvx"]` é escrito à mão em cada projeto
 

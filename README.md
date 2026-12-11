@@ -88,7 +88,7 @@ repos:
 
   ```yaml
   - repo: https://github.com/welt-studio/standards
-    rev: v10.0.0
+    rev: v10.1.0
     hooks:
       - id: large-files
         exclude: (^|/)pdf\.worker\.min\.mjs$ # o motivo
@@ -133,7 +133,7 @@ transversal (um helper de `hooks/`, um ignore comum) é uma versão, e não uma 
 
   ```yaml
   - repo: https://github.com/welt-studio/standards
-    rev: v10.0.0
+    rev: v10.1.0
     hooks:
       - id: standards-version
       - id: jscpd-base
@@ -144,7 +144,7 @@ transversal (um helper de `hooks/`, um ignore comum) é uma versão, e não uma 
   ```
 
   ```json
-  "@welt-studio/eslint-config": "github:welt-studio/standards#v10.0.0&path:/eslint"
+  "@welt-studio/eslint-config": "github:welt-studio/standards#v10.1.0&path:/eslint"
   ```
 
   O hook `standards-version` reprova a segunda entrada, a tag por pacote da numeração antiga
@@ -159,7 +159,10 @@ transversal (um helper de `hooks/`, um ignore comum) é uma versão, e não uma 
   lista de chave inofensiva). E não se declara fora da entrada (um `jscpd` local, por exemplo). O hook também reprova o
   item de hook sem `id` legível (escreva `- id: <hook>`, em bloco) e o `default_stages` do topo sem
   `pre-commit`, que tiraria os obrigatórios do commit e da CI, e o `default_install_hook_types` sem
-  `pre-push`, que deixaria de instalar o gancho onde o `audit` roda. Como um projeto sem o
+  o gancho de cada obrigatório que não roda no commit (lido do `stages` dele no
+  `.pre-commit-hooks.yaml`: hoje o `pre-push`, onde o `audit` roda). E reprova o hook local `eslint`
+  sem `require_serial: true`: em paralelo, o pre-commit abre um ESLint tipado por CPU, cada um com o
+  programa TypeScript inteiro (~1,5 GB), e um `pre-commit run --all-files` já travou a máquina. Como um projeto sem o
   `standards-version` não rodaria nada disso no commit, o `standards.yml` roda o mesmo script na
   versão do workflow, declarado o hook ou não (ver "CI dos projetos"). O Standards preflight (pré-teste antes do
   Release) roda o mesmo script com `--hooks-only`: o `rev` lá é um commit, então ele confere só os
@@ -191,7 +194,7 @@ Pacote em `eslint/`, instalado por tag do git (o repositório é público, entã
 precisa de token: máquina, CI e build Docker baixam como qualquer pacote):
 
 ```json
-"@welt-studio/eslint-config": "github:welt-studio/standards#v10.0.0&path:/eslint"
+"@welt-studio/eslint-config": "github:welt-studio/standards#v10.1.0&path:/eslint"
 ```
 
 A v5 quebra o CSS da v4: o `main.tsx` importa só o `./index.css`, e o CSS de pacote (as fontes do
@@ -241,7 +244,7 @@ recebem o padrão inteiro menos as regras que exigem tipo, com os globais do Nod
 | `@tanstack/eslint-plugin-query` (`query: true`)                  | chave de query incompleta, `QueryClient` instável                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `eslint-plugin-i18next` (`i18n: true`)                           | texto visível escrito direto no JSX (entre tags ou em qualquer atributo) ou num toast (`toast("…")`, `toast.error("…")`, `description`, `toast.promise`). Ficam de fora só os atributos e chaves de objeto que são código — rota (`href`, `to`), `data-*`, `testId`, ícone (`name`, `icon`), classe (`className`, `classNames`, `cn(...)`), cor, `aria-hidden`, SVG, `type` —, locale e formato (`toLocaleString`, `Intl.*`), `toast.dismiss(id)` e os testes. Prop nova é cobrada até entrar nessa lista: erro a mais aparece, erro a menos passa calado. Vale para qualquer biblioteca de tradução, e o padrão dos projetos traduzidos é o `i18next` |
 | `eslint-comments` + `linterOptions`                              | `eslint-disable` de arquivo inteiro, sem regra ou sem motivo (`-- motivo`), e diretiva que não desliga nada                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Tamanho, complexidade e boas práticas                            | `complexity` 12, função 80 linhas, arquivo 400, `max-statements` 30, `max-params` 5, `max-depth` 4, `max-nested-callbacks` 3, boas práticas                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Tamanho, complexidade e boas práticas                            | `complexity` 12, função 80 linhas, arquivo 400, `max-statements` 30, `welt/max-params` 5 (o `max-params` do ESLint só em função com corpo: assinatura de função externa, como a de um WASM, não conta; desde a v10.1.0, no lugar do `max-params`, então o `eslint-disable` e o limite citam `welt/max-params`), `max-depth` 4, `max-nested-callbacks` 3, boas práticas                                                                                                                                                                                                                                                                                 |
 | Regras com tipo além do `strict`                                 | `switch` sobre união que esquece um caso (`switch-exhaustiveness-check`), sombra de variável, retorno inconsistente, `readonly` onde cabe, método como propriedade (`method-signature-style`), `sort()` sem comparador, import/export de tipo marcado como tipo                                                                                                                                                                                                                                                                                                                                                                                        |
 | Imports (`eslint-plugin-import-x`)                               | ciclo de import (resolvendo os aliases do `tsconfig`), import duplicado, import de si mesmo, caminho com segmento inútil e a ordem (biblioteca padrão, pacotes, código do projeto, um grupo por bloco, como o `I` do Ruff). Os aliases resolvem pelos `tsconfig.json` versionados no git a partir do `tsconfigRootDir`, um por app num monorepo; um `tsconfig.json` ainda sem `git add` fica invisível, e os imports por alias dele passam sem `no-cycle` e sem arquitetura até ser versionado                                                                                                                                                         |
 | O que o git ignora                                               | todo arquivo que o git ignora (`.gitignore` de qualquer pasta, `.git/info/exclude`) fica fora do lint, consultado no próprio git a partir do `tsconfigRootDir`: o lint local vê o mesmo que a CI. O que está no git e não é nosso (saída de gerador, como o `routeTree.gen.ts` do TanStack Router e as migrations, e código de terceiros, em `vendor/` ou minificado) também fica fora, pela lista comum de ignores do padrão (ver "Ignores comuns"). O `ignores` do projeto fica só para o que está no git e não deve ser lintado (código gerado ou de terceiros versionado)                                                                          |
@@ -263,7 +266,7 @@ que divergir, venha de onde vier (na raiz, ou na pasta do `pnpm-workspace.yaml` 
 
 ```yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v10.0.0
+  rev: v10.1.0
   hooks:
     - id: eslint-version
       args: [frontend] # só quando o workspace não está na raiz
@@ -392,7 +395,7 @@ mantém o `.python-version` da pasta do pacote Python igual a ele, como o `ruff-
 
 ```yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v10.0.0
+  rev: v10.1.0
   hooks:
     - id: python-base
       args: [backend] # a pasta do pacote Python (obrigatória; `.` na raiz)
@@ -464,7 +467,7 @@ cópia, mantida por um hook de pre-commit deste repo (`hooks/check_ruff.py`, que
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v10.0.0
+  rev: v10.1.0
   hooks:
     - id: ruff-base
     - id: ruff
@@ -570,12 +573,12 @@ concurrency:
 jobs:
   standards:
     if: ${{ github.event_name != 'schedule' }}
-    uses: welt-studio/standards/.github/workflows/standards.yml@v10.0.0
+    uses: welt-studio/standards/.github/workflows/standards.yml@v10.1.0
     with:
       python-package: apps/api
       pnpm-dir: .
   audit:
-    uses: welt-studio/standards/.github/workflows/audit.yml@v10.0.0
+    uses: welt-studio/standards/.github/workflows/audit.yml@v10.1.0
     permissions: { contents: read, issues: write }
   # ... os jobs do projeto (testes, imagens), condicionados pelo `changes`
   ci:
@@ -632,6 +635,20 @@ exemplo) não ganha um `pyproject.toml` só para isso:
 - **A trava** é a CI: quem não instalou os ganchos commita sem hooks, e o job `standards` reprova o
   PR (o check `ci` é obrigatório).
 
+## Deploy dos projetos
+
+O deploy é de cada projeto (servidor, imagens, secrets), então não há workflow do padrão para ele. O
+fluxo, igual em todos, é este (o `deploy.yml` do flowbit é o modelo):
+
+- **Dispara pela tag.** Push de tag `v*` e `workflow_dispatch` **sem inputs**, rodado da própria tag
+  ("Use workflow from" → a tag). Um campo `tag` à parte deixa a CI conferir uma ref e o build
+  publicar outra; um passo reprova a ref que não seja tag `v*`.
+- **A tag viaja por `env:`**, nunca interpolada (`${{ … }}`) dentro de um `run:`: o nome de uma tag
+  é texto de quem tem escrita no repo, e a interpolação o executaria no runner.
+- **O `ci.yml` inteiro antes do build**, o mesmo que o PR roda (`workflow_call`, com tudo ligado).
+- **`concurrency: prod-deploy`**, sem cancelar o deploy em andamento, e o job que toca produção no
+  `environment: production`.
+
 ## Rust: `rust/` pelo hook `rust-base`
 
 O padrão Rust (PO, `2026-12-02`) vale para os projetos Rust e para a pasta Rust dos monorepos. O
@@ -656,7 +673,7 @@ vai entre crases (o `doc_markdown` é do `pedantic`, e o `clippy.toml` é cópia
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v10.0.0
+  rev: v10.1.0
   hooks:
     - id: rust-base
       args: [.] # a pasta do Cargo.toml (obrigatória)
@@ -750,7 +767,7 @@ cast nem ignore para compensar tipo de lib.
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v10.0.0
+  rev: v10.1.0
   hooks:
     - id: pyright-base
     - id: pyright
@@ -816,7 +833,7 @@ No comichub, a troca levou o Pyright de 2374 para 1476 erros (2026-10-26).
 Pacote em `tsconfig/`, instalado por tag do git como o do ESLint:
 
 ```json
-"@welt-studio/tsconfig": "github:welt-studio/standards#v10.0.0&path:/tsconfig"
+"@welt-studio/tsconfig": "github:welt-studio/standards#v10.1.0&path:/tsconfig"
 ```
 
 ```jsonc
@@ -849,7 +866,7 @@ projeto, que não tem `.prettierrc`:
 ```json
 "prettier": "@welt-studio/prettier-config",
 "devDependencies": {
-  "@welt-studio/prettier-config": "github:welt-studio/standards#v10.0.0&path:/prettier"
+  "@welt-studio/prettier-config": "github:welt-studio/standards#v10.1.0&path:/prettier"
 }
 ```
 
@@ -867,7 +884,7 @@ Projeto em que o Prettier roda de dentro de uma pasta passa a pasta em `args`:
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v10.0.0
+  rev: v10.1.0
   hooks:
     - id: prettier-base
       args: [frontend] # só onde o Prettier roda de `frontend/`
@@ -899,7 +916,7 @@ publicação"): o `standards-version` reprova o projeto sem eles, com chave alé
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v10.0.0
+  rev: v10.1.0
   hooks:
     - id: jscpd-base
     - id: jscpd
@@ -979,7 +996,7 @@ o `onFail: "download"` evita isso, porque o pnpm troca de versão sozinho.
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v10.0.0
+  rev: v10.1.0
   hooks:
     - id: pnpm-base
       args: [frontend] # só onde o pnpm-workspace.yaml não está na raiz
@@ -1010,7 +1027,7 @@ cópia: o projeto é dono do `[tool.pytest.ini_options]` e do `[tool.coverage]`,
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v10.0.0
+  rev: v10.1.0
   hooks:
     - id: pytest-base
       args: [backend] # a pasta do pacote Python, quando o pyproject.toml não está na raiz
@@ -1100,7 +1117,7 @@ o Renovate sobe) e o hook:
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v10.0.0
+  rev: v10.1.0
   hooks:
     - id: deptry
       args: [backend] # a pasta do pacote Python (obrigatória; `.` quando o pyproject.toml é o da raiz)

@@ -140,6 +140,9 @@ repos:
         # O `identify` do pre-commit marca `.tsx` como `tsx` e `.jsx` como `jsx`, não `ts`/`javascript`.
         types_or: [javascript, jsx, ts, tsx]
         exclude: ^eslint/test/fixture/
+        # Um ESLint só: em paralelo, o pre-commit abriria um ESLint tipado por CPU (~1,5 GB cada),
+        # como o `standards-version` cobra dos projetos.
+        require_serial: true
       - id: type-check
         name: TypeScript Check
         entry: pnpm run type-check
