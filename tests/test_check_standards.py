@@ -485,6 +485,14 @@ def test_rust_toolchain_is_installed_before_the_hooks() -> None:
     toolchain = sync_base.BASES["rust-toolchain"][1]
     assert f"git ls-files -- '*{toolchain}'" in steps[rust]
     assert "rustup toolchain install" in steps[rust]
+    # O cache das dependências depois do compilador e antes dos hooks, só com Rust, e salvo também
+    # na rodada vermelha.
+    cache = named_step(steps, "Cache do Rust")
+    assert rust < cache < named_step(steps, "Hooks do padrão")
+    assert "Swatinem/rust-cache@" in steps[cache]
+    assert "if: ${{ steps.rust.outputs.workspaces != '' }}" in steps[cache]
+    assert "workspaces: ${{ steps.rust.outputs.workspaces }}" in steps[cache]
+    assert "cache-on-failure: true" in steps[cache]
 
 
 def test_list_at_the_key_indent_is_read() -> None:

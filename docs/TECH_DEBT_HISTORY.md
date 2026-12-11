@@ -113,6 +113,20 @@
 
 ## Performance
 
+### [CI] O Rust do `standards.yml` baixa o perfil padrão do rustup
+
+- [x] **Severidade**: Baixa · `2026-12-11`
+- **Arquivos**: `.github/workflows/standards.yml` (passo "Rust do projeto"), `rust/rust-toolchain.toml`
+- **Descrição**: achado do `/simplify` da v10.2.0. O passo instala o compilador de cada
+  `rust-toolchain.toml` do projeto a cada rodada. A cópia não declara `profile`, então o rustup baixa
+  o perfil `default`, que inclui o `rust-docs` (~15-20 MB a mais). O custo é de dezenas de segundos
+  por rodada, só nos projetos com Rust; o job próprio que cada um tinha antes pagava o mesmo. O cache
+  do `target/` entrou na v10.2.1 (`Swatinem/rust-cache`); o do `~/.rustup` não.
+- **Sugestão**: `profile = "minimal"` com `components = ["rustfmt", "clippy"]` na cópia
+  (`rust/rust-toolchain.toml`, a declaração única), que também muda o que a máquina de cada um
+  instala. Medir antes de decidir.
+- **Resolvido**: `2026-12-11` — v10.2.1: `profile = "minimal"` na cópia (`rust/rust-toolchain.toml`) e o cache das dependências (`Swatinem/rust-cache`) no `standards.yml`. O `~/.rustup` segue sem cache; o perfil mínimo é o que reduz o download.
+
 ### [ESLint] O hook `eslint` dos projetos roda em paralelo, um ESLint tipado por CPU
 
 - [x] **Severidade**: Média · `2026-12-10`
