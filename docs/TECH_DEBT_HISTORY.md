@@ -2,6 +2,22 @@
 
 ## Segurança
 
+### [Cargo] `pin-project-lite` 0.2.19 entrou antes dos 7 dias da política (exceção do PO)
+
+- [x] **Severidade**: Média · `2026-12-03`
+- **Arquivos**: nos projetos, `Cargo.lock` (nebul-ai `packages/desktop/src-tauri`, ylem; o
+  hyleumworks-studio quando migrar)
+- **Descrição**: a `v7.4.0` faz o `cargo audit` reprovar crate retirado do registro
+  (`--deny yanked`). O autor do `pin-project-lite` retirou todas as versões até a 0.2.18, e a única
+  válida é a 0.2.19, de `2026-12-02`. Ele não é dependência direta de nenhum projeto (vem do tokio,
+  hyper, reqwest, tracing, futures), então não há troca. O PO decidiu (`2026-12-03`) subir hoje,
+  com todos os projetos alinhados na `v7.4.0`, em vez de esperar o `2026-12-09`. Custo: a versão tem
+  um dia, e a regra dos 7 dias existe para não pegar versão nova com defeito ou comprometida.
+- **Sugestão**: em `2026-12-09` (a 0.2.19 completa 7 dias), conferir se ela continua válida e sem
+  aviso no RustSec, e mover esta entrada para o histórico. Se sair uma 0.2.20 por defeito, subir
+  pela política normal.
+- **Resolvido**: `2026-12-10` — conferido: a 0.2.19 (de `2026-12-02`) passou dos 7 dias, não foi retirada no crates.io e não tem aviso no RustSec; nebul-ai, ylem e hyleumworks-studio a usam, com o `cargo audit` verde na subida para a v10.0.0.
+
 ### [Renovate] Alertas do Dependabot e Renovate: repensar quem avisa e quem corrige
 
 - [x] **Severidade**: Baixa · `2026-11-16`
@@ -28,6 +44,20 @@
   com merge automático da correção com a CI verde. A indireta do JavaScript fica com o
   `security-fix` do `welt-studio/renovate`, que roda o `pnpm audit --fix` todo dia, abre o PR e faz
   o merge com a CI verde, e também tira os overrides que sobraram.
+
+## Produção / Infra
+
+### [CI] Condição da versão do workflow repetida em cada passo do `standards.yml`
+
+- [x] **Severidade**: Baixa · `2026-12-08`
+- **Arquivos**: `.github/workflows/standards.yml`
+- **Descrição**: o checkout do standards e o passo "Hooks obrigatórios do padrão" repetem
+  `steps.workflow-version.outcome == 'success'`. Um passo novo que dependa da pasta `.standards`
+  pode esquecer a condição, e nada reprova: com a versão vazia, ele rodaria sobre o checkout errado.
+  Achado no `/simplify` dos achados do review.
+- **Sugestão**: um teste no molde do `test_workflow_runs_files_of_this_repo` que reprove passo
+  que use `.standards/` sem a condição; ou juntar checagem, checkout e execução num passo só.
+- **Resolvido**: `2026-12-10` — v10.1.0: o `test_every_step_on_the_downloaded_standards_waits_for_the_version_check` reprova o passo do `standards.yml` que baixa ou usa o standards sem a conferência da versão.
 
 ## Arquitetura / Design
 
@@ -81,7 +111,42 @@
   resolveu os stubs no próprio projeto, e um hook que só um projeto usa vai contra o padrão único.
   Volta a valer se um segundo projeto Django entrar.
 
+## Performance
+
+### [ESLint] O hook `eslint` dos projetos roda em paralelo, um ESLint tipado por CPU
+
+- [x] **Severidade**: Média · `2026-12-10`
+- **Descrição**: o pre-commit divide os arquivos entre os núcleos e roda o hook em paralelo, a menos
+  que ele tenha `require_serial: true`. Cada pedaço abre um ESLint com o programa TypeScript
+  inteiro, de cerca de 1,5 GB. Na subida da v10.0.0, um `pre-commit run --all-files` no flowbit abriu
+  10 desses (15 GB): a memória livre caiu para 923 MB, a carga passou de 55 e o WSL travou (foi
+  reiniciado). Com `PRE_COMMIT_NO_CONCURRENCY=1` a mesma rodada não desceu de 6 GB livres. O commit
+  comum, com poucos arquivos, não chega a dividir; a rodada inteira na máquina (a de quem confere
+  antes do push, ou a de uma sessão do Claude Code) sim. Só o welt-studio declara o
+  `require_serial: true` (com o motivo no comentário); flowbit, pg-studio, comichub, nebulai e
+  shapeshifter-studio não. Regra só escrita em um projeto: nada trava a falta nos outros.
+- **Sugestão**: uma trava mecânica no standards, no padrão do `eslint-version`: o hook do projeto
+  que roda o ESLint (o `lint:files` do `package.json`) declara `require_serial: true`, ou o
+  `standards-version` reprova com o motivo. Depois, subir os cinco projetos. Serial também não
+  perde tempo: cada ESLint em paralelo remonta o mesmo programa TypeScript.
+- **Resolvido**: `2026-12-10` — v10.1.0: o `standards-version` reprova o hook local `eslint` sem `require_serial: true`; os projetos o declaram na subida.
+
 ## DX (Developer Experience)
+
+### [standards-version] O gancho que o `audit` exige instalado é uma constante, não vem do `stages` dele
+
+- [x] **Severidade**: Baixa · `2026-12-10`
+- **Arquivos**: `hooks/check_standards.py` (`PUSH_STAGE`, `install_problems`), `.pre-commit-hooks.yaml`
+- **Descrição**: achado no `/simplify` da v10.0.0. O `standards-version` reprova o
+  `default_install_hook_types` sem `pre-push`, porque é onde o hook obrigatório `audit` roda. O
+  estágio está escrito como constante, e o elo com o `stages` do hook publicado é um teste
+  (`test_the_repo_runs_the_published_hook`). O próximo hook obrigatório num gancho diferente
+  (`commit-msg`, por exemplo) pediria outra constante, outra função e outro teste.
+- **Sugestão**: ler o `stages` de cada id do `REQUIRED_HOOKS` no `.pre-commit-hooks.yaml` (que
+  existe no clone do pre-commit e no checkout esparso da CI) e exigir no `default_install_hook_types`
+  o gancho de cada um (fora o `manual`). O `stages_problems` do commit cabe na mesma regra. Fazer
+  quando entrar o segundo hook obrigatório fora do commit.
+- **Resolvido**: `2026-12-10` — v10.1.0: o `install_problems` lê o `stages` de cada hook obrigatório no `.pre-commit-hooks.yaml` publicado (`required_install_types`), e a constante `PUSH_STAGE` saiu.
 
 ### [ESLint] O teste do pacote só confere as regras da lista `COVERED_RULES`
 

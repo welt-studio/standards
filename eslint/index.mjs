@@ -36,17 +36,7 @@ import { architectureConfigs } from "./architecture.mjs";
 import { testFiles, toolConfigFiles, unitTestFiles } from "./files.mjs";
 import { i18nConfigs } from "./i18n.mjs";
 import versionedIgnores from "./ignores.json" with { type: "json" };
-
-// Tamanho e complexidade. Valores medidos nos projetos: abaixo deles a regra vira ruído.
-const complexityRules = {
-  complexity: ["error", { max: 12 }],
-  "max-lines-per-function": ["error", { max: 80, skipBlankLines: true, skipComments: true }],
-  "max-params": ["error", 5],
-  "max-depth": ["error", 4],
-  "max-nested-callbacks": ["error", 3],
-  "max-statements": ["error", 30],
-  "max-lines": ["error", { max: 400, skipBlankLines: true, skipComments: true }],
-};
+import { complexityRules, weltPlugin } from "./rules.mjs";
 
 // Relaxamentos dos testes. Tamanho não é defeito: `describe` → `describe` → `it` → callback já são
 // 4 níveis, e o `describe` cresce com o número de casos. O resto do padrão continua valendo — em
@@ -502,6 +492,8 @@ export function weltConfig({
 
   const configs = [
     { name: "welt/ignores", ignores: [...commonIgnores, ...ignores] },
+    // As regras próprias do padrão (`rules.mjs`), para os arquivos de todas as configs abaixo.
+    { name: "welt/plugin", plugins: { welt: weltPlugin } },
     // Padrões relativos à pasta de onde o git foi consultado, seja qual for a pasta da config.
     ...(gitIgnores.length > 0
       ? [{ name: "welt/gitignore", basePath: tsconfigRootDir, ignores: gitIgnores }]

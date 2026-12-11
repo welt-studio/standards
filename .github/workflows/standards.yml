@@ -109,7 +109,8 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: .standards
           persist-credentials: false
-          # Só o que o passo seguinte lê: o script (e os módulos dele) e o `.python-version`.
+          # Só o que o passo seguinte lê: o script (e os módulos dele), o `.python-version` e o
+          # `.pre-commit-hooks.yaml` da raiz (o modo cone, padrão do checkout, traz os arquivos dela).
           sparse-checkout: |
             hooks
             python
