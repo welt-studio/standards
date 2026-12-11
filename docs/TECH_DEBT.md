@@ -212,6 +212,25 @@
   Conferir nos projetos reais antes (alguns `args` e `pass_filenames` variam por projeto, como o
   `pyright` com fila do strict). Versão major.
 
+### [Rust] O `cargo fmt` e o `cargo clippy` são hooks locais, com id e forma diferentes em cada projeto
+
+- [ ] **Severidade**: Média · `2026-12-11`
+- **Arquivos**: `.pre-commit-hooks.yaml`, `hooks/check_standards.py` (`REQUIRED_HOOKS`), o
+  `.pre-commit-config.yaml` do shapeshifter-studio, hyleum, ylem e nebulai
+- **Descrição**: achado na subida da v10.2.1. O README pede o `cargo fmt` e o `cargo clippy` em
+  hooks do pre-commit, e o `standards.yml` (v10.2.0) instala o compilador para rodá-los na CI, mas o
+  standards não publica esses hooks: cada projeto escreve o seu `repo: local`. O id muda (`rust-fmt`
+  e `rust-clippy` no shapeshifter e no nebulai, `rustfmt` e `clippy` no ylem), o comando e os flags
+  também, e nada reprova o projeto com `Cargo.toml` que não os declara: a trava, quando existe, é um
+  teste de cada projeto (nebulai, ylem e hyleum têm; o shapeshifter não). O `skip:` do clippy que
+  liga biblioteca do sistema (nebulai e ylem) é decisão do PO de `2026-12-11` e continua permitido.
+- **Sugestão**: publicar `rust-fmt` e `rust-clippy` no `.pre-commit-hooks.yaml`, com o comando e os
+  flags declarados uma vez (a pasta do crate em `args`, como o `rust-base`), e o `check_standards.py`
+  exigir os dois em projeto com `Cargo.toml` versionado, na mesma lista do item "Só o jscpd é hook
+  obrigatório". O `skip:` do `rust-clippy` segue a única variação. Os testes de cada projeto que
+  repetem o comando saem. Versão minor ou major, conforme a trava; muda de fato só os 4 projetos com
+  Rust.
+
 ### [CI] Hooks obrigatórios conferidos pela forma da config, e não rodados de uma config fixa
 
 - [ ] **Severidade**: Média · `2026-12-08`
