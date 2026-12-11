@@ -437,12 +437,26 @@ def test_workflow_runs_files_of_this_repo(workflow: str, script: str) -> None:
 VERSION_GUARD = "steps.workflow-version.outcome == 'success'"
 
 
+def workflow_steps() -> list[str]:
+    """Os passos do `standards.yml`, cada um com as linhas dele (o comentário acima de um passo fica
+    no anterior)."""
+    text = (sync_base.ROOT / ".github/workflows/standards.yml").read_text(encoding="utf-8")
+    return re.split(r"\n(?=      - )", text)
+
+
+def named_step(steps: list[str], name: str) -> int:
+    found = [index for index, step in enumerate(steps) if f"name: {name}\n" in step]
+    assert len(found) == 1, (
+        f"standards.yml: no single step named `{name}` (renamed? update this test)"
+    )
+    return found[0]
+
+
 def test_every_step_on_the_downloaded_standards_waits_for_the_version_check() -> None:
     """No `standards.yml`, os passos rodam mesmo depois de um vermelho (`!cancelled()`): o passo que
     baixa ou usa o standards da versão do workflow sem a conferência dela rodaria, com a versão
     vazia, sobre o checkout errado."""
-    text = (sync_base.ROOT / ".github/workflows/standards.yml").read_text(encoding="utf-8")
-    steps = re.split(r"\n(?=      - )", text)
+    steps = workflow_steps()
     users = [
         step
         for step in steps
@@ -456,6 +470,21 @@ def test_every_step_on_the_downloaded_standards_waits_for_the_version_check() ->
         for step, guard in zip(users, guards, strict=True)
         if guard is None or VERSION_GUARD not in guard[1]
     ] == []
+
+
+def test_rust_toolchain_is_installed_before_the_hooks() -> None:
+    """O `standards.yml` instala o compilador de cada `rust-toolchain.toml` versionado antes dos
+    hooks: sem ele, o `cargo` do runner (proxy do `rustup`) falha, e o projeto pularia o
+    `cargo fmt` e o clippy na CI, escrevendo-os de novo num job próprio."""
+    steps = workflow_steps()
+    rust = named_step(steps, "Rust do projeto")
+    assert rust < named_step(steps, "Hooks do padrão"), (
+        "the project's Rust must be installed before the hooks run cargo"
+    )
+    # O nome da cópia do `rust-base`, de uma declaração só: renomeada, o passo deixaria de achá-la.
+    toolchain = sync_base.BASES["rust-toolchain"][1]
+    assert f"git ls-files -- '*{toolchain}'" in steps[rust]
+    assert "rustup toolchain install" in steps[rust]
 
 
 def test_list_at_the_key_indent_is_read() -> None:

@@ -4,7 +4,7 @@
 # versão do `rev` do pre-commit (o hook `standards-version` confere), em vez de manter uma cópia:
 #
 #   standards:
-#     uses: welt-studio/standards/.github/workflows/standards.yml@v7.4.0
+#     uses: welt-studio/standards/.github/workflows/standards.yml@v10.2.0
 #     with:
 #       python-package: apps/api # a pasta do pacote Python, onde mora o pre-commit (grupo `dev`)
 #       pnpm-dir: . # a pasta do `pnpm-workspace.yaml`; vazio sem pnpm
@@ -71,6 +71,18 @@ jobs:
       - if: ${{ inputs.python-package != '' }}
         run: uv sync --locked
         working-directory: ${{ inputs.python-package }}
+      # O compilador e os componentes de cada `rust-toolchain.toml` versionado (a cópia do `rust-base`,
+      # na pasta do crate): o `cargo` do runner é o proxy do `rustup`, que falha sem eles, e os hooks
+      # do `cargo fmt` e do `cargo clippy` rodam aqui como no commit. O primeiro vira o padrão, para o
+      # hook que chame o `cargo` de fora da pasta do crate.
+      - name: Rust do projeto
+        run: |
+          mapfile -t toolchains < <(git ls-files -- '*rust-toolchain.toml')
+          [ ${#toolchains[@]} -eq 0 ] && exit 0
+          for file in "${toolchains[@]}"; do
+            (cd "$(dirname "$file")" && rustup toolchain install)
+          done
+          rustup default "$(cd "$(dirname "${toolchains[0]}")" && rustup show active-toolchain | cut -d' ' -f1)"
       # O pre-commit do `uv.lock` do pacote ou, sem pacote Python, a versão exata do padrão (a mesma
       # do `uv.lock` deste repo; o Renovate sobe as duas).
       - name: Qual pre-commit

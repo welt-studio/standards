@@ -276,6 +276,20 @@
 
 ## Performance
 
+### [CI] O Rust do `standards.yml` baixa o perfil padrão do rustup, sem cache
+
+- [ ] **Severidade**: Baixa · `2026-12-11`
+- **Arquivos**: `.github/workflows/standards.yml` (passo "Rust do projeto"), `rust/rust-toolchain.toml`
+- **Descrição**: achado do `/simplify` da v10.2.0. O passo instala o compilador de cada
+  `rust-toolchain.toml` do projeto a cada rodada. A cópia não declara `profile`, então o rustup baixa
+  o perfil `default`, que inclui o `rust-docs` (~15-20 MB a mais), e não há cache do `~/.rustup`. O
+  custo é de dezenas de segundos por rodada, só nos projetos com Rust; o job próprio que cada um
+  tinha antes pagava o mesmo.
+- **Sugestão**: `profile = "minimal"` com `components = ["rustfmt", "clippy"]` na cópia
+  (`rust/rust-toolchain.toml`, a declaração única), que também muda o que a máquina de cada um
+  instala; e, se a rodada pesar, um `actions/cache` do `~/.rustup` com a chave no hash dos
+  `rust-toolchain.toml`. Medir antes de decidir.
+
 ### [CI] O passo dos hooks obrigatórios baixa um Python inteiro em projeto sem pacote Python
 
 - [ ] **Severidade**: Baixa · `2026-12-08`
