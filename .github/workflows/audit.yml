@@ -3,7 +3,7 @@
 # dele, na mesma versão do `rev` do pre-commit, sem `with:`:
 #
 #   audit:
-#     uses: welt-studio/standards/.github/workflows/audit.yml@v10.0.0
+#     uses: welt-studio/standards/.github/workflows/audit.yml@v10.2.1
 #     permissions: { contents: read, issues: write } # a issue da rodada agendada vermelha
 #
 # A auditoria é o hook `audit` (`hooks/run_audit.py`), o mesmo que roda no push da máquina: as pastas

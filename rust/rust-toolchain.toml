@@ -4,3 +4,6 @@
 [toolchain]
 channel = "1.97.0"
 components = ["rustfmt", "clippy"]
+# Só o compilador e os dois componentes: sem a documentação do perfil `default`, que a CI baixaria
+# a cada rodada sem usar.
+profile = "minimal"
