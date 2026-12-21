@@ -302,21 +302,39 @@
 - **Descrição**: o passo roda `uv run --no-project --python "$(cat .standards/python/.python-version)"`. Em projeto sem `python-package` (os Rust, por exemplo), o setup-uv não instalou esse Python, e o uv baixa um CPython inteiro em cada rodada, para um script só de stdlib que roda em menos de um segundo. Custa segundos de CI por job, em todo projeto sem pacote Python e em cada projeto do preflight. Achado do `/simplify` da trava do jscpd.
 - **Sugestão**: conferir se o `check_standards.py` (e o que ele importa) roda no `python3` do runner e, se rodar, usar ele, com um teste que trave a sintaxe mínima; senão, ligar o cache do setup-uv para os Pythons que o uv gerencia.
 
+### [ESLint] Cada chamada do `weltConfig` cria um resolver de imports, e o `import-x` separa o cache por ele
+
+- [ ] **Severidade**: Média · `2026-12-21`
+- **Arquivos**: `eslint/index.mjs` (`sharedSettings`, `gitIgnored`, `typescriptProjects`)
+- **Descrição**: achado no `/simplify` da issue #36. A chave dos caches do `import-x` inclui os
+  `settings`, e duas instâncias do `createTypeScriptImportResolver` com as mesmas opções dão chaves
+  diferentes (conferido com um script). Num monorepo com uma chamada por workspace e a mesma raiz (o
+  welt-studio), o módulo importado de dois workspaces é analisado e guardado uma vez para cada um, e
+  o git é consultado de novo a cada chamada. O custo em memória não foi medido.
+- **Sugestão**: guardar o resolver e as duas consultas ao git por `tsconfigRootDir`. O resto dos
+  `settings` também varia por chamada (`react`, `framework`), então medir antes, no welt-studio, se
+  igualar só o resolver basta.
+
 ## DX (Developer Experience)
 
-### [ESLint] O hook `eslint` é declarado à mão em cada projeto, e o standards só confere uma chave dele
+### [pre-commit] Os hooks `eslint` e `prettier` são declarados à mão em cada projeto, e o standards confere a cópia
 
 - [ ] **Severidade**: Baixa · `2026-12-10`
-- **Arquivos**: `hooks/check_standards.py` (`ESLINT_HOOK`, `serial_problems`), o
+- **Arquivos**: `hooks/check_standards.py` (`serial_problems`, `prettier_problems`), o
   `.pre-commit-config.yaml` de cada projeto com frontend
 - **Descrição**: achado no `/simplify` da v10.1.0. Desde a v10.1.0 o `standards-version` reprova o
   hook local `eslint` sem `require_serial: true`. É uma chave conferida de um hook que cada projeto
   escreve à mão (`entry`, `files`, `types_or` variam), então a próxima regra dele (outra chave, outro
-  limite) pede mais uma conferência.
-- **Sugestão**: publicar o hook do ESLint no `.pre-commit-hooks.yaml` do standards, com o
-  `require_serial: true` declarado uma vez, e o projeto só declarar o `id` (com a pasta do frontend,
-  se não for a raiz, como o `eslint-version`). Aí a conferência sai. Custo: mudar o modelo de hook
-  local dos 6 projetos com frontend.
+  limite) pede mais uma conferência. Em `2026-12-21` a formatação saiu do ESLint e o hook local
+  `prettier` virou obrigatório pelo mesmo caminho: o `standards-version` confere o comando, as chaves
+  recusadas e se o `files`/`exclude` cobre o JS/TS que o ESLint recebe. É refazer a leitura do
+  pre-commit para provar que a cópia não foi afrouxada, e cada jeito novo de afrouxar pede mais um
+  caso.
+- **Sugestão**: publicar os dois hooks no `.pre-commit-hooks.yaml` do standards, com o comando e o
+  `require_serial: true` declarados uma vez, e o projeto só declarar o `id` (com a pasta do frontend,
+  se não for a raiz, como o `eslint-version`). O `exclude` do `prettier` passa para o
+  `.prettierignore` (hoje só o comichub tem um, `apps/api/openapi/`). Aí a conferência sai. Custo:
+  mudar o modelo de hook local dos 6 projetos com frontend.
 
 ### [Knip] O `ignoreBinaries: ["uvx"]` é escrito à mão em cada projeto
 

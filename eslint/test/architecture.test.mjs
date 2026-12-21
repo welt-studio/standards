@@ -56,6 +56,35 @@ function linkDevDependencies(target) {
   }
 }
 
+/**
+ * Monta os `node_modules` dos pacotes do fixture, que não são versionados: cada pacote do monorepo
+ * ligado pelo nome, como o pnpm faz, e uma biblioteca que importa de volta o arquivo que a usa. O
+ * ciclo entre pacotes tem de reprovar; o que passa pela biblioteca, não: se o `no-cycle` voltar a
+ * analisar o `node_modules` (issue #36), o caso
+ * `packages/ui/src/imports-library.ts` reprova.
+ */
+function linkWorkspacePackages(root) {
+  const packages = join(root, "packages");
+  for (const [dependent, dependency] of [
+    ["ui", "core"],
+    ["core", "ui"],
+  ]) {
+    const scope = join(packages, dependent, "node_modules", "@fixture");
+    mkdirSync(scope, { recursive: true });
+    symlinkSync(join(packages, dependency), join(scope, dependency), "dir");
+  }
+  const library = join(packages, "ui", "node_modules", "library-loop");
+  mkdirSync(library);
+  writeFileSync(
+    join(library, "package.json"),
+    JSON.stringify({ name: "library-loop", version: "1.0.0", types: "index.d.ts" }),
+  );
+  writeFileSync(
+    join(library, "index.d.ts"),
+    'import { usesLibrary } from "../../src/imports-library";\nexport { usesLibrary };\nexport declare const libraryValue: number;\n',
+  );
+}
+
 // Todas as regras do padrão, sem lista das "cobertas": uma regra que fica mais estrita numa versão
 // nova de plugin reprova aqui, no fixture, e não nos projetos depois da tag (foi o `import-x/order`
 // na `eslint-v6.1.1`). Por isso cada caso do fixture reprova só a regra dele, e o resto passa limpo.
@@ -66,8 +95,11 @@ const EXPECTED = {
   "apps/web/src/helpers/value.ts": ["boundaries/no-unknown-files"],
   "apps/web/src/features/goals/components/goals-page.ts": ["boundaries/dependencies"],
   "apps/web/src/lib/reaches-feature.ts": ["boundaries/dependencies"],
+  "apps/web/src/lib/arrow-callback.ts": ["prefer-arrow-callback"],
   "apps/web/src/lib/cycle-a.ts": ["import-x/no-cycle"],
   "apps/web/src/lib/cycle-b.ts": ["import-x/no-cycle"],
+  "packages/core/src/index.ts": ["import-x/no-cycle"],
+  "packages/ui/src/package-cycle.ts": ["import-x/no-cycle"],
   "apps/web/src/routes/fat.ts": ["max-lines"],
   "apps/web/src/lib/import-css.ts": ["no-restricted-imports"],
   "apps/web/src/lib/import-css-dynamic.ts": ["no-restricted-syntax"],
@@ -109,6 +141,7 @@ before(() => {
   // que as instala. As exceções casam pelo pacote que declara o tipo, e as regras de promise e de
   // atributo JSX dependem dos tipos de verdade: com stub, o caso passaria sem testar nada.
   linkDevDependencies(join(project, "..", "node_modules"));
+  linkWorkspacePackages(project);
   process.chdir(project);
 });
 
@@ -198,6 +231,27 @@ test("o main.tsx só importa o ./index.css", () => assertCases(MAIN, MAIN_CASES)
 
 test("os imports relativos vêm em ordem alfabética, ../ antes de ./", () =>
   assertCases(RELATIVE_ORDER, RELATIVE_ORDER_CASES));
+
+// Um arquivo de cada grupo a que o padrão dá regras próprias. Não precisam existir.
+const FILE_GROUPS = [
+  "apps/web/src/lib/value.ts",
+  "apps/web/src/lib/value.test.tsx",
+  "apps/web/e2e/login.test.ts",
+  "apps/web/vite.config.ts",
+  "apps/web/scripts/build.mjs",
+];
+
+// O `import-x` separa os caches pelos `settings`: um grupo com `settings` próprio faria cada módulo
+// ser analisado e guardado mais de uma vez (issue #36).
+test("todo grupo de arquivos do app tem os mesmos settings", async () => {
+  const eslint = new ESLint();
+  const [first, ...others] = await Promise.all(
+    FILE_GROUPS.map(async (file) => (await eslint.calculateConfigForFile(file)).settings),
+  );
+  for (const [index, settings] of others.entries()) {
+    assert.deepEqual(settings, first, FILE_GROUPS[index + 1]);
+  }
+});
 
 test("o que o git ignora fica fora do lint", async () => {
   // O caso só vale se o git de fato ignora o arquivo (o `check-ignore` sai com erro se não ignora).

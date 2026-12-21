@@ -139,14 +139,14 @@ REQUIRED = MINIMAL.replace("      - id: jscpd-base\n", "      - id: jscpd-base #
 
 
 def test_required_hooks_pass() -> None:
-    assert check_standards.hook_problems(REQUIRED) == []
+    assert check_standards.hook_problems(REQUIRED, []) == []
 
 
 @pytest.mark.parametrize("hook", check_standards.REQUIRED_HOOKS)
 def test_missing_required_hook_fails(hook: str) -> None:
     text = REQUIRED.replace(f"      - id: {hook}\n", "      - id: ruff-base\n", 1)
     text = text.replace(f"      - id: {hook} # a cópia\n", "      - id: ruff-base\n", 1)
-    assert check_standards.hook_problems(text) == [
+    assert check_standards.hook_problems(text, []) == [
         f".pre-commit-config.yaml: required hook `{hook}` missing from the standards entry"
     ]
 
@@ -165,7 +165,7 @@ def test_missing_required_hook_fails(hook: str) -> None:
 def test_required_hook_with_own_key_fails(key: str) -> None:
     text = REQUIRED.replace("      - id: jscpd\n", f"      - id: jscpd\n        {key}\n", 1)
     name = key.split(":", maxsplit=1)[0]
-    assert check_standards.hook_problems(text) == [
+    assert check_standards.hook_problems(text, []) == [
         (
             f".pre-commit-config.yaml: required hook `jscpd` takes no key besides `id` "
             f"(found: `{name}`)"
@@ -175,7 +175,7 @@ def test_required_hook_with_own_key_fails(key: str) -> None:
 
 def test_required_hook_outside_the_entry_fails() -> None:
     text = REQUIRED + "      - id: jscpd\n        entry: pnpm exec jscpd .\n"
-    assert check_standards.hook_problems(text) == [
+    assert check_standards.hook_problems(text, []) == [
         (
             ".pre-commit-config.yaml: required hook `jscpd` declared outside the standards "
             "entry (use the published one)"
@@ -186,7 +186,7 @@ def test_required_hook_outside_the_entry_fails() -> None:
 def test_hooks_of_another_repo_do_not_count_as_the_standards() -> None:
     text = REQUIRED.replace("      - id: jscpd\n", "", 1)
     text += "      - id: jscpd\n"
-    assert check_standards.hook_problems(text) == [
+    assert check_standards.hook_problems(text, []) == [
         ".pre-commit-config.yaml: required hook `jscpd` missing from the standards entry",
         (
             ".pre-commit-config.yaml: required hook `jscpd` declared outside the standards "
@@ -196,7 +196,7 @@ def test_hooks_of_another_repo_do_not_count_as_the_standards() -> None:
 
 
 def test_config_without_the_standards_fails() -> None:
-    assert check_standards.hook_problems("repos:\n  - repo: local\n    hooks: []\n") == [
+    assert check_standards.hook_problems("repos:\n  - repo: local\n    hooks: []\n", []) == [
         (
             ".pre-commit-config.yaml: no standards entry "
             "(`repo: https://github.com/welt-studio/standards`)"
@@ -208,7 +208,7 @@ def test_config_without_the_standards_fails() -> None:
     ("skip", "skipped"), [("", []), ("rust-clippy", []), ("x, jscpd", ["jscpd"])]
 )
 def test_required_hook_cannot_be_skipped(skip: str, skipped: list[str]) -> None:
-    assert check_standards.skip_problems(skip) == [
+    assert check_standards.skip_problems(skip, MINIMAL) == [
         f"`skip`: required hook `{hook}` cannot be skipped" for hook in skipped
     ]
 
@@ -227,7 +227,7 @@ def test_main_with_required_hooks_in_skip_fails(
 
 def test_required_hooks_wait_for_the_single_entry() -> None:
     second = "  - repo: https://github.com/welt-studio/standards\n    rev: v9.0.0\n    hooks:\n"
-    assert check_standards.hook_problems(REQUIRED + second + "      - id: deptry\n") == []
+    assert check_standards.hook_problems(REQUIRED + second + "      - id: deptry\n", []) == []
 
 
 def test_config_with_only_the_standards_entry_passes(
@@ -242,7 +242,7 @@ def test_config_with_only_the_standards_entry_passes(
 
 @pytest.mark.parametrize("tail", ["ci:\n  autofix_prs: false\n", "exclude: ^vendor/\n"])
 def test_top_level_keys_after_the_entry_are_not_hook_keys(tail: str) -> None:
-    assert check_standards.hook_problems(MINIMAL + tail) == []
+    assert check_standards.hook_problems(MINIMAL + tail, []) == []
 
 
 @pytest.mark.parametrize(
@@ -254,7 +254,7 @@ def test_top_level_keys_after_the_entry_are_not_hook_keys(tail: str) -> None:
 )
 def test_required_hook_in_another_shape_outside_the_entry_fails(item: str) -> None:
     text = MINIMAL + "  - repo: local\n    hooks:\n" + item
-    assert check_standards.hook_problems(text) == [
+    assert check_standards.hook_problems(text, []) == [
         (
             ".pre-commit-config.yaml: required hook `jscpd` declared outside the standards "
             "entry (use the published one)"
@@ -264,7 +264,7 @@ def test_required_hook_in_another_shape_outside_the_entry_fails(item: str) -> No
 
 def test_required_hook_in_flow_style_with_own_key_fails() -> None:
     text = MINIMAL.replace("      - id: jscpd\n", "      - {id: jscpd, stages: [manual]}\n")
-    assert check_standards.hook_problems(text) == [
+    assert check_standards.hook_problems(text, []) == [
         ".pre-commit-config.yaml: required hook `jscpd` takes no key besides `id` (found: `stages`)"
     ]
 
@@ -274,7 +274,7 @@ def test_required_hook_in_flow_style_with_own_key_fails() -> None:
 )
 def test_hook_without_readable_id_fails(hooks: str) -> None:
     head = "  - repo: local\n" + ("" if hooks.startswith("    hooks:") else "    hooks:\n")
-    assert check_standards.hook_problems(MINIMAL + head + hooks) == [
+    assert check_standards.hook_problems(MINIMAL + head + hooks, []) == [
         (
             ".pre-commit-config.yaml: hook item without a readable `id` (write it as "
             "`- id: <hook>`, in block style)"
@@ -303,7 +303,7 @@ def test_default_stages_keep_the_commit(stages: str, fails: bool) -> None:
         if fails
         else []
     )
-    assert check_standards.hook_problems(stages + MINIMAL) == expected
+    assert check_standards.hook_problems(stages + MINIMAL, []) == expected
 
 
 def manifest(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str) -> None:
@@ -341,7 +341,7 @@ def test_hooks_on_the_same_stage_are_all_named(
         "- id: jscpd\n  stages: [pre-push]\n- id: audit\n  stages: [pre-push, manual]\n",
     )
     text = MINIMAL.removeprefix(INSTALL)
-    assert check_standards.hook_problems(text) == [
+    assert check_standards.hook_problems(text, []) == [
         (
             ".pre-commit-config.yaml: `default_install_hook_types` without `pre-push`: "
             "`pre-commit install` leaves out the hook where the required `jscpd`, `audit` runs"
@@ -355,12 +355,13 @@ def test_a_required_hook_missing_from_the_manifest_is_reported(
     path = tmp_path / ".pre-commit-hooks.yaml"
     path.write_text("- id: standards-version\n- id: jscpd-base\n- id: jscpd\n", encoding="utf-8")
     monkeypatch.setattr(check_standards, "MANIFEST", path)
-    assert check_standards.hook_problems(MINIMAL) == [
+    assert check_standards.hook_problems(MINIMAL, []) == [
         ".pre-commit-hooks.yaml: required hook `audit` is not published by the standards"
     ]
 
 
 ESLINT = "  - repo: local\n    hooks:\n      - id: eslint\n        entry: pnpm run lint:files\n"
+PRETTIER = f"      - id: prettier\n        entry: {check_standards.PRETTIER_COMMAND}\n"
 
 
 @pytest.mark.parametrize(
@@ -385,13 +386,98 @@ def test_the_eslint_hook_runs_serially(extra: str, fails: bool) -> None:
         if fails
         else []
     )
-    assert check_standards.hook_problems(MINIMAL + ESLINT + extra) == expected
+    assert check_standards.hook_problems(MINIMAL + ESLINT + extra + PRETTIER, []) == expected
+
+
+SERIAL = "        require_serial: true\n"
+CODE = ["frontend/src/app.tsx", "frontend/src/vendor/lib.ts", "scripts/build.mjs"]
+
+
+@pytest.mark.parametrize(
+    ("prettier", "problem"),
+    [
+        (PRETTIER, None),
+        (PRETTIER + "        types: [text]\n        exclude: ^openapi/\n", None),
+        (PRETTIER + "        types:\n        - text\n", None),
+        (PRETTIER + "        types: ['text']\n", None),
+        (PRETTIER.replace("entry: ", "entry: >-\n          "), None),
+        ("", "hook `eslint` without the `prettier` hook: nothing else checks the formatting"),
+        (
+            PRETTIER.replace("--write", "--list-different"),
+            f"hook `prettier` must run `{check_standards.PRETTIER_COMMAND}`",
+        ),
+        *(
+            (
+                f"{PRETTIER}        {key}: [manual]\n",
+                f"hook `prettier` takes no `{key}`: it formats every text file",
+            )
+            for key in check_standards.PRETTIER_REFUSED_KEYS
+        ),
+        (
+            PRETTIER + "        types: [markdown]\n",
+            "hook `prettier` takes only `types: [text]`",
+        ),
+        *(
+            (
+                f"{PRETTIER}        {narrowed}\n",
+                (
+                    "the `prettier` hook leaves out 1 file(s) that ESLint checks "
+                    "(`frontend/src/app.tsx`): nothing else checks their formatting"
+                ),
+            )
+            for narrowed in (
+                r"exclude: \.tsx$",
+                r'exclude: "\\.tsx$"',
+                "exclude: |\n          (?x)^(\n            docs/|\n            .*tsx\n          )",
+            )
+        ),
+    ],
+)
+def test_the_project_with_eslint_has_the_prettier_hook(prettier: str, problem: str | None) -> None:
+    """O ESLint do padrão não confere a formatação: quem confere é o hook `prettier`, em todo
+    arquivo que o ESLint recebe."""
+    expected = [f".pre-commit-config.yaml: {problem}"] if problem else []
+    assert check_standards.hook_problems(MINIMAL + ESLINT + SERIAL + prettier, CODE) == expected
+
+
+def test_prettier_may_have_the_same_folder_as_eslint() -> None:
+    """O arquivo que o ESLint também não recebe (`scripts/`) não é cobrado do Prettier."""
+    folder = "        files: ^frontend/\n"
+    text = MINIMAL + ESLINT + SERIAL + folder + PRETTIER + folder
+    assert check_standards.hook_problems(text, CODE) == []
+
+
+@pytest.mark.parametrize("entry", ["pnpm run lint:files", "bash -c 'cd web && pnpm exec eslint .'"])
+def test_eslint_is_recognized_by_the_command(entry: str) -> None:
+    hook = f"  - repo: local\n    hooks:\n      - id: lint-frontend\n        entry: {entry}\n"
+    assert check_standards.hook_problems(MINIMAL + hook, CODE) == [
+        (
+            ".pre-commit-config.yaml: hook `lint-frontend` without `require_serial: true`: "
+            "pre-commit would run one typed ESLint per CPU (~1.5 GB each)"
+        ),
+        (
+            ".pre-commit-config.yaml: hook `lint-frontend` without the `prettier` hook: "
+            "nothing else checks the formatting"
+        ),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("hooks", "problems"),
+    [
+        (ESLINT + PRETTIER, ["`skip`: required hook `prettier` cannot be skipped"]),
+        ("  - repo: local\n    hooks:\n" + PRETTIER, []),
+    ],
+)
+def test_prettier_cannot_be_skipped_with_eslint(hooks: str, problems: list[str]) -> None:
+    """Sem ESLint, o hook do Prettier não é obrigatório, e a CI pode pulá-lo."""
+    assert check_standards.skip_problems("prettier", MINIMAL + hooks) == problems
 
 
 def test_a_hook_named_eslint_in_another_place_is_not_the_projects() -> None:
     """Só o hook local do projeto: o `eslint-version` do standards não é ele."""
     text = MINIMAL.replace("      - id: audit\n", "      - id: audit\n      - id: eslint-version\n")
-    assert check_standards.hook_problems(text) == []
+    assert check_standards.hook_problems(text, []) == []
 
 
 @pytest.mark.parametrize(
@@ -417,7 +503,7 @@ def test_the_push_hook_is_installed(installed: str, fails: bool) -> None:
         if fails
         else []
     )
-    assert check_standards.hook_problems(installed + text) == expected
+    assert check_standards.hook_problems(installed + text, []) == expected
 
 
 @pytest.mark.parametrize(
@@ -505,7 +591,7 @@ def test_list_at_the_key_indent_is_read() -> None:
         "    -   id: audit\n"
         "-   repo: local\n    hooks:\n    -   id: knip\n        entry: pnpm run knip\n"
     )
-    assert check_standards.hook_problems(text) == []
+    assert check_standards.hook_problems(text, []) == []
 
 
 def test_hash_inside_quotes_is_not_a_comment() -> None:
@@ -513,7 +599,7 @@ def test_hash_inside_quotes_is_not_a_comment() -> None:
         "      - id: jscpd\n",
         '      - {id: jscpd, args: ["a #b"], entry: x} # comentário\n',
     )
-    assert check_standards.hook_problems(text) == [
+    assert check_standards.hook_problems(text, []) == [
         (
             ".pre-commit-config.yaml: required hook `jscpd` takes no key besides `id` "
             "(found: `args`, `entry`)"
@@ -571,11 +657,11 @@ def test_hooks_only_still_fails(
 )
 def test_quoted_standards_url_is_the_entry(repo: str) -> None:
     text = MINIMAL.replace("  - repo: https://github.com/welt-studio/standards\n", repo, 1)
-    assert check_standards.hook_problems(text) == []
+    assert check_standards.hook_problems(text, []) == []
     assert check_standards.config_problems(text) == ([], "v9.0.0")
 
 
 def test_crlf_config_is_read() -> None:
     text = MINIMAL.replace("\n", "\r\n")
-    assert check_standards.hook_problems(text) == []
+    assert check_standards.hook_problems(text, []) == []
     assert check_standards.config_problems(text) == ([], "v9.0.0")

@@ -57,6 +57,16 @@ MANUAL_STAGE = "manual"
 # O hook local que roda o ESLint nos projetos: em paralelo, o pre-commit abriria um ESLint tipado
 # por CPU (cada um com o programa TypeScript inteiro, ~1,5 GB), o que já travou a máquina.
 ESLINT_HOOK = "eslint"
+# O ESLint chamado direto ou pelo script `lint:files`, o dos projetos.
+ESLINT_COMMAND = re.compile(r"(?<![\w-])eslint(?![\w.-])|\blint:files\b")
+# O hook local que confere a formatação, com o comando que é o mesmo em todo projeto. O ESLint do
+# padrão não a confere: sem este hook, nada reprovaria o arquivo fora do formato.
+PRETTIER_HOOK = "prettier"
+PRETTIER_COMMAND = "pnpm exec prettier --write --ignore-unknown"
+# As chaves que desligariam o hook do Prettier, ou parte dele, sem mudar o comando.
+PRETTIER_REFUSED_KEYS = ("args", "exclude_types", "stages", "types_or")
+# O código que o ESLint do padrão confere, e que por isso o Prettier tem de receber.
+CODE_PATHSPECS = tuple(f"*.{ext}" for ext in ("ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"))
 # Os estágios em que o commit e a CI (`pre-commit run`) rodam; `commit` é o nome antigo.
 COMMIT_STAGES = frozenset({"pre-commit", "commit"})
 # A linha que abre uma entrada de `repos:`, com a url.
@@ -66,6 +76,8 @@ STANDARDS_URL = re.compile(STANDARDS_URL_PATTERN)
 KEY = re.compile(r"(?P<key>[A-Za-z_][\w-]*)[ \t]*:(?:[ \t]|$)")
 # Um par `chave: valor` de um item em fluxo (`{id: x, args: [y]}`); o valor vai até a vírgula.
 FLOW_PAIR = re.compile(r"(?P<key>[A-Za-z_][\w-]*)[ \t]*:[ \t]*(?P<value>[^,{}]*)")
+# O indicador de texto em bloco (`entry: >-`): o valor é o que vem nas linhas de baixo.
+BLOCK_SCALAR = re.compile(r"[|>][+\-\d]*")
 WORKFLOWS = PurePosixPath(".github/workflows")
 
 
@@ -172,7 +184,25 @@ def items(lines: list[Line]) -> list[list[Line]]:
 
 
 def unquote(value: str) -> str:
-    return value.strip().strip("'\"")
+    """O texto sem as aspas; entre aspas duplas, a barra vem escapada (`"\\\\.ts$"`)."""
+    text = value.strip()
+    if text.startswith('"'):
+        text = text.replace("\\\\", "\\")
+    return text.strip("'\"")
+
+
+def key_values(lines: list[Line], column: int) -> dict[str, str]:
+    """As chaves na coluna `column`, cada uma com o valor inteiro: o da linha dela e o das linhas de
+    baixo (texto em bloco, `entry: >-`, ou lista), juntos por espaço."""
+    parts: dict[str, list[str]] = {}
+    current: list[str] = []
+    for line in lines:
+        if line.indent == column and (match := KEY.match(line.content)):
+            value = line.content[match.end() :].strip()
+            current = parts[match["key"]] = [] if BLOCK_SCALAR.fullmatch(value) else [value]
+        else:
+            current.append(line.content)
+    return {key: unquote(" ".join(value)) for key, value in parts.items()}
 
 
 def parse_item(lines: list[Line], standards: bool) -> Hook:
@@ -184,12 +214,7 @@ def parse_item(lines: list[Line], standards: bool) -> Hook:
         fields = {match["key"]: unquote(match["value"]) for match in FLOW_PAIR.finditer(flow)}
     else:
         column = lines[0].indent + len(lines[0].content) - len(first)
-        contents = [first, *(line.content for line in lines[1:] if line.indent == column)]
-        fields = {
-            match["key"]: unquote(content[match.end() :])
-            for content in contents
-            if (match := KEY.match(content))
-        }
+        fields = key_values([Line(column, first), *lines[1:]], column)
     hook_id = fields.pop("id", "") or None
     return Hook(hook_id, fields, standards)
 
@@ -284,20 +309,93 @@ def install_problems(lines: list[Line]) -> list[str]:
 
 
 def serial_problems(hooks: list[Hook]) -> list[str]:
-    """O hook local do ESLint com `require_serial: true`."""
+    """Todo hook local do ESLint com `require_serial: true`."""
     return [
         (
-            f"{CONFIG}: hook `{ESLINT_HOOK}` without `require_serial: true`: "
+            f"{CONFIG}: hook `{hook.id}` without `require_serial: true`: "
             "pre-commit would run one typed ESLint per CPU (~1.5 GB each)"
         )
         for hook in hooks
-        if not hook.standards
-        and hook.id == ESLINT_HOOK
-        and hook.fields.get("require_serial", "").lower() != "true"
+        if is_eslint(hook) and hook.fields.get("require_serial", "").lower() != "true"
     ]
 
 
-def hook_problems(text: str) -> list[str]:
+def is_eslint(hook: Hook) -> bool:
+    """O hook local que roda o ESLint, pelo `id` ou pelo comando (qualquer `id`)."""
+    runs_eslint = ESLINT_COMMAND.search(hook.fields.get("entry", ""))
+    return not hook.standards and (hook.id == ESLINT_HOOK or runs_eslint is not None)
+
+
+def is_prettier(hook: Hook) -> bool:
+    """O hook local do Prettier, pelo `id` ou pelo comando."""
+    runs_prettier = PRETTIER_COMMAND in hook.fields.get("entry", "")
+    return not hook.standards and (hook.id == PRETTIER_HOOK or runs_prettier)
+
+
+def required_prettier(hooks: list[Hook]) -> list[Hook]:
+    """Os hooks do Prettier que o projeto não pode afrouxar nem pular: os do projeto com ESLint."""
+    if not any(is_eslint(hook) for hook in hooks):
+        return []
+    return [hook for hook in hooks if is_prettier(hook)]
+
+
+def selects(hook: Hook, path: str) -> bool:
+    """O `files` e o `exclude` do hook, como o pre-commit os aplica (`re.search`)."""
+    fields = hook.fields
+    return bool(re.search(fields.get("files", ""), path)) and not re.search(
+        fields.get("exclude", "^$"), path
+    )
+
+
+def filter_problems(hook: Hook) -> list[str]:
+    """As chaves que tirariam arquivo do Prettier sem aparecer no comando: só `files`, `exclude`
+    (que `prettier_problems` confere contra os arquivos) e `types: [text]` passam."""
+    problems = [
+        f"{CONFIG}: hook `{hook.id}` takes no `{key}`: it formats every text file"
+        for key in PRETTIER_REFUSED_KEYS
+        if key in hook.fields
+    ]
+    types = set(re.findall(r"\w[\w-]*", hook.fields.get("types", "text")))
+    if types != {"text"}:
+        problems.append(f"{CONFIG}: hook `{hook.id}` takes only `types: [text]`")
+    return problems
+
+
+def prettier_problems(hooks: list[Hook], code_paths: list[str]) -> list[str]:
+    """No projeto com ESLint, o hook local do Prettier com o comando do padrão, no commit e na CI,
+    em todo arquivo de `code_paths` (o JS/TS versionado) que o hook do ESLint recebe."""
+    eslint = [hook for hook in hooks if is_eslint(hook)]
+    if not eslint:
+        return []
+    prettier = required_prettier(hooks)
+    if not prettier:
+        return [
+            (
+                f"{CONFIG}: hook `{eslint[0].id}` without the `{PRETTIER_HOOK}` hook: "
+                "nothing else checks the formatting"
+            )
+        ]
+    problems = [
+        f"{CONFIG}: hook `{hook.id}` must run `{PRETTIER_COMMAND}`"
+        for hook in prettier
+        if PRETTIER_COMMAND not in hook.fields.get("entry", "")
+    ]
+    problems.extend(problem for hook in prettier for problem in filter_problems(hook))
+    unformatted = [
+        path
+        for path in code_paths
+        if any(selects(hook, path) for hook in eslint)
+        and not any(selects(hook, path) for hook in prettier)
+    ]
+    if unformatted:
+        problems.append(
+            f"{CONFIG}: the `{PRETTIER_HOOK}` hook leaves out {len(unformatted)} file(s) that "
+            f"ESLint checks (`{unformatted[0]}`): nothing else checks their formatting"
+        )
+    return problems
+
+
+def hook_problems(text: str, code_paths: list[str]) -> list[str]:
     """Os hooks obrigatórios na entrada do standards, só com o `id`, e em nenhum outro lugar. Nem
     `args` (no jscpd afrouxaria a regra: `--threshold`, `--ignore`), nem `name`: uma regra só, sem
     lista de chave inofensiva para manter."""
@@ -331,15 +429,23 @@ def hook_problems(text: str) -> list[str]:
         for hook in hooks
         if not hook.standards and hook.id in REQUIRED_HOOKS
     )
-    return problems + stages_problems(lines) + install_problems(lines) + serial_problems(hooks)
+    return [
+        *problems,
+        *stages_problems(lines),
+        *install_problems(lines),
+        *serial_problems(hooks),
+        *prettier_problems(hooks, code_paths),
+    ]
 
 
-def skip_problems(skip: str) -> list[str]:
-    """Os hooks obrigatórios no `skip` da CI (`SKIP` do pre-commit, ids separados por vírgula)."""
+def skip_problems(skip: str, text: str) -> list[str]:
+    """Os hooks obrigatórios no `skip` da CI (`SKIP` do pre-commit, ids separados por vírgula), com
+    o do Prettier no projeto que tem ESLint."""
+    prettier = [hook.id for hook in required_prettier(parse_hooks(meaningful_lines(text)))]
     skipped = {hook.strip() for hook in skip.split(",")}
     return [
         f"`skip`: required hook `{hook}` cannot be skipped"
-        for hook in REQUIRED_HOOKS
+        for hook in (*REQUIRED_HOOKS, *prettier)
         if hook in skipped
     ]
 
@@ -379,7 +485,10 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.write(f"{HOOK}: não existe: {CONFIG}\n")
         return 1
     text = CONFIG.read_text(encoding="utf-8")
-    hook_issues = hook_problems(text) + skip_problems(args.skip)
+    code_paths = git_paths(HOOK, ["ls-files", "-z", "--", *CODE_PATHSPECS])
+    if code_paths is None:
+        return 1
+    hook_issues = hook_problems(text, code_paths) + skip_problems(args.skip, text)
     report("required hooks of the standards", hook_issues)
     if args.hooks_only:
         found = entry_problems(text)[0]

@@ -21,18 +21,18 @@ import commentConfigs from "@eslint-community/eslint-plugin-eslint-comments/conf
 import eslintReact from "@eslint-react/eslint-plugin";
 import pluginQuery from "@tanstack/eslint-plugin-query";
 import vitest from "@vitest/eslint-plugin";
+import prettierConflicts from "eslint-config-prettier/flat";
 import { createTypeScriptImportResolver } from "eslint-import-resolver-typescript";
 import { importX } from "eslint-plugin-import-x";
 import jestDom from "eslint-plugin-jest-dom";
 import jsxA11y from "eslint-plugin-jsx-a11y-x";
-import prettierRecommended from "eslint-plugin-prettier/recommended";
 import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 import testingLibrary from "eslint-plugin-testing-library";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
-import { architectureConfigs } from "./architecture.mjs";
+import { architectureConfigs, architectureSettings } from "./architecture.mjs";
 import { testFiles, toolConfigFiles, unitTestFiles } from "./files.mjs";
 import { i18nConfigs } from "./i18n.mjs";
 import versionedIgnores from "./ignores.json" with { type: "json" };
@@ -339,14 +339,7 @@ const unitTestConfigs = [
       "vitest/expect-expect": ["error", { assertFunctionNames: ["expect", "expect*", "assert"] }],
     },
   },
-  // No projeto 3D, "render" é termo do domínio (`captureRenderLists`). Com "off", só a função
-  // chamada exatamente `render` conta como render; o custo é os helpers `render*` saírem das regras
-  // de render.
-  {
-    ...testingLibrary.configs["flat/react"],
-    files: unitTestFiles,
-    settings: { "testing-library/custom-renders": "off" },
-  },
+  { ...testingLibrary.configs["flat/react"], files: unitTestFiles },
   { ...jestDom.configs["flat/recommended"], files: unitTestFiles },
 ];
 
@@ -403,12 +396,16 @@ function frameworkConfigs(framework, files) {
   ];
 }
 
-// O plugin de imports e o resolver dos aliases do `tsconfig` (`@/…`).
-function importsConfig(files, resolverOptions) {
+/**
+ * Todos os `settings` do padrão, num bloco só e iguais em todo arquivo, mesmo no que não tem a regra
+ * que os lê. O `import-x` monta a chave dos caches dele com todos os `settings` do arquivo: um
+ * `settings` só dos testes, ou só do `src/`, faz o mesmo módulo ser analisado e guardado uma vez por
+ * grupo (issue #36). O teste do pacote reprova o grupo de arquivos com `settings` próprio.
+ */
+function sharedSettings({ files, react, framework, resolverOptions }) {
   return {
-    name: "welt/imports",
+    name: "welt/settings",
     files,
-    plugins: { "import-x": importX },
     settings: {
       // Extensões e parser do TS (da config `typescript` do plugin): sem eles, o plugin não segue
       // import para arquivo `.ts`. O resolver dela (pelo nome do pacote) sai: o `resolver-next`
@@ -418,6 +415,17 @@ function importsConfig(files, resolverOptions) {
         importXTypescriptSettings["import-x/external-module-folders"],
       "import-x/parsers": importXTypescriptSettings["import-x/parsers"],
       "import-x/resolver-next": [createTypeScriptImportResolver(resolverOptions)],
+      // O `no-cycle` não entra no `node_modules`: sem isto, a busca analisa e guarda na memória os
+      // `.d.ts` das bibliotecas, que o projeto não corrige (issue #36). Pelo caminho real do arquivo,
+      // e não pelo `ignoreExternal` da regra: ele conta como externo o pacote do próprio monorepo
+      // (`@welt/ui`), e o ciclo entre pacotes passaria.
+      "import-x/ignore": [String.raw`[\\/]node_modules[\\/]`],
+      // No projeto 3D, "render" é termo do domínio (`captureRenderLists`). Com "off", só a função
+      // chamada exatamente `render` conta como render; o custo é os helpers `render*` saírem das
+      // regras de render.
+      "testing-library/custom-renders": "off",
+      ...(react ? eslintReactWithoutHookTwins.settings : {}),
+      ...architectureSettings(framework, resolverOptions),
     },
   };
 }
@@ -507,7 +515,8 @@ export function weltConfig({
     },
     { ...js.configs.recommended, files: formatted },
     { ...commentConfigs.recommended, files: formatted },
-    importsConfig(formatted, resolverOptions),
+    { name: "welt/imports", files: formatted, plugins: { "import-x": importX } },
+    sharedSettings({ files: formatted, react, framework, resolverOptions }),
     ...scoped(tseslint.configs.strictTypeChecked),
     ...scoped(tseslint.configs.stylisticTypeChecked),
     {
@@ -535,7 +544,7 @@ export function weltConfig({
     ...(i18n ? i18nConfigs(files) : []),
     { name: "welt/rules", files, rules: { ...typescriptRules, ...untypedStandardRules } },
     // Depois de `welt/rules`, para o limite da rota fina valer sobre o `max-lines` geral.
-    ...architectureConfigs(framework, files, resolverOptions),
+    ...architectureConfigs(framework, files),
     // Fora do `tsconfig` não há informação de tipo: o TS entra com o `recommended` sem tipo, e o resto
     // do padrão vale igual. Nesses arquivos roda Node (scripts, configs de ferramenta).
     ...tseslint.configs.recommended.map((config) => ({ ...config, files: untypedFiles })),
@@ -549,8 +558,10 @@ export function weltConfig({
     },
     ...unitTestConfigs,
     { name: "welt/tests", files: testFiles, rules: testRelaxedRules },
-    // Prettier por último: formata como regra e desliga o que conflita com ele.
-    { ...prettierRecommended, files: formatted },
+    // Por último, desliga o que conflita com o Prettier. Quem confere a formatação é o hook `prettier`
+    // (o `standards-version` reprova o projeto com ESLint e sem ele): como regra, o mesmo Prettier
+    // rodava duas vezes em cada arquivo.
+    { ...prettierConflicts, files: formatted },
     // O `eslint-config-prettier` desliga `curly`, mas na forma `all` ela não conflita com o Prettier
     // (é uma das "special rules" dele). Sem religar aqui, o `curly` do padrão nunca rodaria.
     {
