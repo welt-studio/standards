@@ -88,7 +88,7 @@ repos:
 
   ```yaml
   - repo: https://github.com/welt-studio/standards
-    rev: v10.2.1
+    rev: v11.0.0
     hooks:
       - id: large-files
         exclude: (^|/)pdf\.worker\.min\.mjs$ # o motivo
@@ -133,7 +133,7 @@ transversal (um helper de `hooks/`, um ignore comum) é uma versão, e não uma 
 
   ```yaml
   - repo: https://github.com/welt-studio/standards
-    rev: v10.2.1
+    rev: v11.0.0
     hooks:
       - id: standards-version
       - id: jscpd-base
@@ -144,7 +144,7 @@ transversal (um helper de `hooks/`, um ignore comum) é uma versão, e não uma 
   ```
 
   ```json
-  "@welt-studio/eslint-config": "github:welt-studio/standards#v10.2.1&path:/eslint"
+  "@welt-studio/eslint-config": "github:welt-studio/standards#v11.0.0&path:/eslint"
   ```
 
   O hook `standards-version` reprova a segunda entrada, a tag por pacote da numeração antiga
@@ -195,7 +195,7 @@ Pacote em `eslint/`, instalado por tag do git (o repositório é público, entã
 precisa de token: máquina, CI e build Docker baixam como qualquer pacote):
 
 ```json
-"@welt-studio/eslint-config": "github:welt-studio/standards#v10.2.1&path:/eslint"
+"@welt-studio/eslint-config": "github:welt-studio/standards#v11.0.0&path:/eslint"
 ```
 
 A v5 quebra o CSS da v4: o `main.tsx` importa só o `./index.css`, e o CSS de pacote (as fontes do
@@ -267,7 +267,7 @@ que divergir, venha de onde vier (na raiz, ou na pasta do `pnpm-workspace.yaml` 
 
 ```yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v10.2.1
+  rev: v11.0.0
   hooks:
     - id: eslint-version
       args: [frontend] # só quando o workspace não está na raiz
@@ -396,7 +396,7 @@ mantém o `.python-version` da pasta do pacote Python igual a ele, como o `ruff-
 
 ```yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v10.2.1
+  rev: v11.0.0
   hooks:
     - id: python-base
       args: [backend] # a pasta do pacote Python (obrigatória; `.` na raiz)
@@ -468,7 +468,7 @@ cópia, mantida por um hook de pre-commit deste repo (`hooks/check_ruff.py`, que
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v10.2.1
+  rev: v11.0.0
   hooks:
     - id: ruff-base
     - id: ruff
@@ -580,12 +580,12 @@ concurrency:
 jobs:
   standards:
     if: ${{ github.event_name != 'schedule' }}
-    uses: welt-studio/standards/.github/workflows/standards.yml@v10.2.1
+    uses: welt-studio/standards/.github/workflows/standards.yml@v11.0.0
     with:
       python-package: apps/api
       pnpm-dir: .
   audit:
-    uses: welt-studio/standards/.github/workflows/audit.yml@v10.2.1
+    uses: welt-studio/standards/.github/workflows/audit.yml@v11.0.0
     permissions: { contents: read, issues: write }
   # ... os jobs do projeto (testes, imagens), condicionados pelo `changes`
   ci:
@@ -680,7 +680,7 @@ vai entre crases (o `doc_markdown` é do `pedantic`, e o `clippy.toml` é cópia
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v10.2.1
+  rev: v11.0.0
   hooks:
     - id: rust-base
       args: [.] # a pasta do Cargo.toml (obrigatória)
@@ -775,7 +775,7 @@ cast nem ignore para compensar tipo de lib.
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v10.2.1
+  rev: v11.0.0
   hooks:
     - id: pyright-base
     - id: pyright
@@ -841,7 +841,7 @@ No comichub, a troca levou o Pyright de 2374 para 1476 erros (2026-10-26).
 Pacote em `tsconfig/`, instalado por tag do git como o do ESLint:
 
 ```json
-"@welt-studio/tsconfig": "github:welt-studio/standards#v10.2.1&path:/tsconfig"
+"@welt-studio/tsconfig": "github:welt-studio/standards#v11.0.0&path:/tsconfig"
 ```
 
 ```jsonc
@@ -874,7 +874,7 @@ projeto, que não tem `.prettierrc`:
 ```json
 "prettier": "@welt-studio/prettier-config",
 "devDependencies": {
-  "@welt-studio/prettier-config": "github:welt-studio/standards#v10.2.1&path:/prettier"
+  "@welt-studio/prettier-config": "github:welt-studio/standards#v11.0.0&path:/prettier"
 }
 ```
 
@@ -892,7 +892,7 @@ Projeto em que o Prettier roda de dentro de uma pasta passa a pasta em `args`:
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v10.2.1
+  rev: v11.0.0
   hooks:
     - id: prettier-base
       args: [frontend] # só onde o Prettier roda de `frontend/`
@@ -929,7 +929,7 @@ publicação"): o `standards-version` reprova o projeto sem eles, com chave alé
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v10.2.1
+  rev: v11.0.0
   hooks:
     - id: jscpd-base
     - id: jscpd
@@ -1009,7 +1009,7 @@ o `onFail: "download"` evita isso, porque o pnpm troca de versão sozinho.
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v10.2.1
+  rev: v11.0.0
   hooks:
     - id: pnpm-base
       args: [frontend] # só onde o pnpm-workspace.yaml não está na raiz
@@ -1040,7 +1040,7 @@ cópia: o projeto é dono do `[tool.pytest.ini_options]` e do `[tool.coverage]`,
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v10.2.1
+  rev: v11.0.0
   hooks:
     - id: pytest-base
       args: [backend] # a pasta do pacote Python, quando o pyproject.toml não está na raiz
@@ -1130,7 +1130,7 @@ o Renovate sobe) e o hook:
 ```yaml
 # .pre-commit-config.yaml
 - repo: https://github.com/welt-studio/standards
-  rev: v10.2.1
+  rev: v11.0.0
   hooks:
     - id: deptry
       args: [backend] # a pasta do pacote Python (obrigatória; `.` quando o pyproject.toml é o da raiz)
