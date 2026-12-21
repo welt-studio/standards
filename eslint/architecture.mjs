@@ -17,7 +17,7 @@ import boundaries from "eslint-plugin-boundaries";
 import { toolConfigFiles } from "./files.mjs";
 
 const SHARED_FOLDERS = "(components|hooks|lib|stores|types|utils|config|assets|testing)";
-const architectureSettings = {
+const elementSettings = {
   "boundaries/files": [
     {
       pattern: "**/src/{main.tsx,entry-server.tsx,routeTree.gen.ts,vite-env.d.ts}",
@@ -116,9 +116,17 @@ const TYPESCRIPT_RESOLVER = createRequire(import.meta.url).resolve(
   "eslint-import-resolver-typescript",
 );
 
+// Os `settings` do boundaries no app Vite. Vão no bloco único de `settings` do padrão (`index.mjs`),
+// não no das regras abaixo, que vale só em `src/`.
+export function architectureSettings(framework, resolverOptions) {
+  return framework === "vite"
+    ? { ...elementSettings, "import/resolver": { [TYPESCRIPT_RESOLVER]: resolverOptions } }
+    : {};
+}
+
 // App Vite: a estrutura de pastas e a direção dos imports do padrão, em `src/`. Só no app: pacote e
 // biblioteca não têm rota nem feature.
-export function architectureConfigs(framework, files, resolverOptions) {
+export function architectureConfigs(framework, files) {
   if (framework !== "vite") {
     return [];
   }
@@ -129,10 +137,6 @@ export function architectureConfigs(framework, files, resolverOptions) {
       files: inSrc(""),
       ignores: toolConfigFiles,
       plugins: { boundaries },
-      settings: {
-        ...architectureSettings,
-        "import/resolver": { [TYPESCRIPT_RESOLVER]: resolverOptions },
-      },
       rules: architectureRules,
     },
     {

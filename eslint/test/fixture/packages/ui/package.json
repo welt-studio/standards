@@ -1,5 +1,8 @@
 {
-  "name": "ui",
+  "name": "@fixture/ui",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  }
 }
