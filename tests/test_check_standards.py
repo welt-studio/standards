@@ -1,6 +1,7 @@
 """Testes do hook `standards-version` (`hooks/check_standards.py`): `uv run pytest` na raiz deste
 repo."""
 
+import json
 import re
 from pathlib import Path
 
@@ -447,19 +448,132 @@ def test_prettier_may_have_the_same_folder_as_eslint() -> None:
     assert check_standards.hook_problems(text, CODE) == []
 
 
-@pytest.mark.parametrize("entry", ["pnpm run lint:files", "bash -c 'cd web && pnpm exec eslint .'"])
-def test_eslint_is_recognized_by_the_command(entry: str) -> None:
+@pytest.mark.parametrize(
+    ("entry", "standard"),
+    [
+        ("pnpm run lint:files", True),
+        ("bash -c 'cd web && pnpm run lint:files --fix'", True),
+        ("pnpm -C web run lint:files", True),
+        ("pnpm --workspace-root run --silent lint:files --fix", True),
+        ("|\n          bash -c '\n          cd web\n          pnpm run lint:files'", True),
+        ("bash -c 'cd web && pnpm exec eslint .'", False),
+        ("pnpm run lint:files && node_modules/.bin/eslint .", False),
+        ("pnpm exec welt-eslint", False),
+    ],
+)
+def test_eslint_is_recognized_by_the_command(entry: str, standard: bool) -> None:
     hook = f"  - repo: local\n    hooks:\n      - id: lint-frontend\n        entry: {entry}\n"
+    config = ".pre-commit-config.yaml: hook `lint-frontend`"
+    direct = [] if standard else [f"{config} must run `pnpm run lint:files`"]
     assert check_standards.hook_problems(MINIMAL + hook, CODE) == [
         (
-            ".pre-commit-config.yaml: hook `lint-frontend` without `require_serial: true`: "
+            f"{config} without `require_serial: true`: "
             "pre-commit would run one typed ESLint per CPU (~1.5 GB each)"
         ),
-        (
-            ".pre-commit-config.yaml: hook `lint-frontend` without the `prettier` hook: "
-            "nothing else checks the formatting"
-        ),
+        *direct,
+        f"{config} without the `prettier` hook: nothing else checks the formatting",
     ]
+
+
+@pytest.mark.parametrize(
+    ("command", "calls"),
+    [
+        ("eslint .", {"eslint"}),
+        ("pnpm eslint .", {"eslint"}),
+        ("pnpm -r exec eslint .", {"eslint"}),
+        ("node_modules/.bin/eslint .", {"eslint"}),
+        ("node -r ./setup.js node_modules/eslint/bin/eslint.js .", {"eslint"}),
+        ("npx eslint@10.16.0 .", {"eslint"}),
+        ("tsc --noEmit;NODE_ENV=test eslint .", {"eslint"}),
+        ("cross-env CI=1 eslint .", {"eslint"}),
+        ("pnpm exec \\\n  eslint .", {"eslint"}),
+        ('bash -c "cd web && (eslint .)"', {"eslint"}),
+        ("welt-eslint .", {"welt-eslint"}),
+        ("pnpm lint:files .", {"lint:files"}),
+        ("tsc -p eslint/tsconfig.json", set[str]()),
+        ("prettier --check eslint/", set[str]()),
+        ("pnpm --filter eslint run test", set[str]()),
+        ("node eslint.config.mjs", set[str]()),
+        ("pnpm run lint", set[str]()),
+        ("echo 'unclosed", set[str]()),
+        ("CI=1", set[str]()),
+    ],
+)
+def test_eslint_is_found_only_as_the_command(command: str, calls: set[str]) -> None:
+    assert check_standards.eslint_calls(command) == calls
+
+
+def test_the_command_is_the_one_the_package_publishes() -> None:
+    manifest = json.loads((sync_base.ROOT / "eslint/package.json").read_text(encoding="utf-8"))
+    assert list(manifest["bin"]) == [check_standards.ESLINT_BIN]
+
+
+def test_the_eslint_hook_takes_no_heap_limit() -> None:
+    entry = "env NODE_OPTIONS=--max-old-space-size=12288 pnpm run lint:files"
+    text = MINIMAL + ESLINT.replace("pnpm run lint:files", entry) + SERIAL + PRETTIER
+    assert check_standards.hook_problems(text, CODE) == [
+        (
+            ".pre-commit-config.yaml: hook `eslint` sets its own heap limit: "
+            "`welt-eslint` already has one"
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "command", "problem"),
+    [
+        ("lint:files", "welt-eslint", None),
+        ("lint", "pnpm --workspace-root run lint:files packages/ui", None),
+        ("lint", "pnpm run lint:files .", None),
+        ("inspect", "node eslint.config.mjs && node node_modules/@eslint/x.js", None),
+        ("build", "NODE_OPTIONS=--max-old-space-size=4096 vite build", None),
+        (
+            "lint:files",
+            "eslint --max-warnings=0 --no-warn-ignored",
+            "script `lint:files` must be exactly `welt-eslint`",
+        ),
+        (
+            "lint:files",
+            "NODE_OPTIONS=--max-old-space-size=12288 welt-eslint",
+            "script `lint:files` must be exactly `welt-eslint`",
+        ),
+        ("lint", "eslint .", "script `lint` runs `eslint` directly: call `pnpm run lint:files`"),
+        (
+            "lint",
+            "NODE_OPTIONS=--max_old_space_size=8192 pnpm run lint:files .",
+            "script `lint` sets its own heap limit: `welt-eslint` already has one",
+        ),
+    ],
+)
+def test_the_scripts_run_eslint_through_the_standards_command(
+    name: str, command: str, problem: str | None
+) -> None:
+    manifests = {"web/package.json": json.dumps({"scripts": {name: command}})}
+    expected = [f"web/package.json: {problem}"] if problem else []
+    assert check_standards.eslint_script_problems(manifests) == expected
+
+
+def test_only_package_json_has_scripts() -> None:
+    manifests = {"pnpm-workspace.yaml": "packages: [web]\n", "package.json": "{}"}
+    assert check_standards.eslint_script_problems(manifests) == []
+    assert check_standards.eslint_script_problems({"package.json": "{"})[0].startswith(
+        "package.json: invalid JSON ("
+    )
+
+
+def test_the_script_check_waits_for_the_release(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """O preflight roda com o projeto ainda na versão anterior, sem o `welt-eslint`: com
+    `--hooks-only`, o script não é cobrado."""
+    git(tmp_path, "init", "-q")
+    write(tmp_path / ".pre-commit-config.yaml", MINIMAL)
+    write(tmp_path / "package.json", json.dumps({"scripts": {"lint:files": "eslint"}}))
+    git(tmp_path, "add", ".")
+    monkeypatch.chdir(tmp_path)
+    assert check_standards.main(["--hooks-only"]) == 0
+    assert check_standards.main([]) == 1
+    assert "must be exactly `welt-eslint`" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(

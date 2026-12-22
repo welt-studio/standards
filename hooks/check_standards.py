@@ -20,13 +20,16 @@ Python stdlib, sem dependências.
 """
 
 import argparse
+import json
 import re
+import shlex
 import sys
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 import run_audit
 import sync_base
+from parsed import table
 from repo import git_paths
 
 HOOK = "standards-version"
@@ -45,7 +48,8 @@ PACKAGE = re.compile(
     r"(?:github:welt-studio/standards#|welt-studio/standards/\.github/workflows/[\w.-]+@)"
     r"(?P<ref>[^&\"'\s#]+)"
 )
-MANIFESTS = ("package.json", "pnpm-workspace.yaml")
+PACKAGE_JSON = "package.json"
+MANIFESTS = (PACKAGE_JSON, "pnpm-workspace.yaml")
 # Os hooks que todo projeto declara na entrada do standards, só com o `id`: a única declaração da
 # lista (o `--skip` da CI também a lê). Este primeiro, porque sem ele nada daqui roda no commit.
 REQUIRED_HOOKS = (HOOK, sync_base.hook_id(sync_base.JSCPD), sync_base.JSCPD, run_audit.HOOK)
@@ -57,8 +61,36 @@ MANUAL_STAGE = "manual"
 # O hook local que roda o ESLint nos projetos: em paralelo, o pre-commit abriria um ESLint tipado
 # por CPU (cada um com o programa TypeScript inteiro, ~1,5 GB), o que já travou a máquina.
 ESLINT_HOOK = "eslint"
-# O ESLint chamado direto ou pelo script `lint:files`, o dos projetos.
-ESLINT_COMMAND = re.compile(r"(?<![\w-])eslint(?![\w.-])|\blint:files\b")
+# O script do `package.json` que roda o ESLint em todo projeto, e o comando dele: o do pacote
+# `@welt-studio/eslint-config`, com um processo por `tsconfig.json` e o limite de memória do padrão.
+ESLINT_SCRIPT = "lint:files"
+ESLINT_BIN = "welt-eslint"
+# O binário do ESLint: chamado direto, escaparia da divisão e do limite.
+ESLINT_TOOL = "eslint"
+# O que roda outro comando, com as opções dele que levam valor na palavra seguinte: o comando de
+# verdade é o que vem depois (`pnpm -C web exec eslint .`).
+LAUNCHERS: dict[str, frozenset[str]] = {
+    "bash": frozenset(),
+    "corepack": frozenset(),
+    "cross-env": frozenset(),
+    "dlx": frozenset({"--package"}),
+    "env": frozenset({"-C", "--chdir", "-u", "--unset"}),
+    "exec": frozenset(),
+    "node": frozenset({"-r", "--require", "--import", "--env-file"}),
+    "npm": frozenset({"-w", "--workspace", "--prefix"}),
+    "npx": frozenset({"-p", "--package"}),
+    "pnpm": frozenset({"-C", "--dir", "-F", "--filter", "--filter-prod"}),
+    "pnpx": frozenset({"--package"}),
+    "sh": frozenset(),
+    "time": frozenset(),
+    "yarn": frozenset({"--cwd"}),
+}
+ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=.*", re.DOTALL)
+# O que separa um comando do outro, como o `shlex` o devolve (`&&`, `||`, `;`, `(`).
+SHELL_SEPARATOR = re.compile(r"[;&|()]+")
+# O limite de memória do Node escrito no projeto: a memória que falta é do pacote grande demais.
+HEAP_FLAG = re.compile(r"--max[-_]old[-_]space[-_]size")
+HEAP_PROBLEM = f"sets its own heap limit: `{ESLINT_BIN}` already has one"
 # O hook local que confere a formatação, com o comando que é o mesmo em todo projeto. O ESLint do
 # padrão não a confere: sem este hook, nada reprovaria o arquivo fora do formato.
 PRETTIER_HOOK = "prettier"
@@ -117,6 +149,98 @@ def package_problems(manifests: dict[str, str], version: str) -> list[str]:
         for path, text in sorted(manifests.items())
         for match in PACKAGE.finditer(text)
         if match["ref"] != version
+    ]
+
+
+def simple_commands(command: str) -> list[list[str]]:
+    """As palavras de cada comando de uma linha de shell, separadas pelos operadores."""
+    line = command.replace("\\\n", " ").replace("\n", " ; ")
+    lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    try:
+        words = list(lexer)
+    except ValueError:  # aspas sem par: o shell também recusaria
+        words = line.split()
+    commands: list[list[str]] = [[]]
+    for word in words:
+        if SHELL_SEPARATOR.fullmatch(word):
+            commands.append([])
+        else:
+            commands[-1].append(word)
+    return commands
+
+
+def without_launchers(words: list[str]) -> list[str]:
+    """As palavras a partir do comando de verdade, sem as variáveis de ambiente e os `LAUNCHERS`
+    com as opções deles."""
+    value_options: frozenset[str] | None = None  # `None`: nenhum lançador até aqui
+    index = 0
+    while index < len(words):
+        word = words[index]
+        if value_options is not None and word.startswith("-"):
+            index += 2 if word in value_options else 1
+        elif ASSIGNMENT.fullmatch(word):
+            index += 1
+        elif (name := PurePosixPath(word).name) in LAUNCHERS:
+            value_options = LAUNCHERS[name]
+            index += 1
+        else:
+            break
+    return words[index:]
+
+
+def eslint_calls(command: str) -> set[str]:
+    """Como uma linha de shell roda o ESLint: direto (`eslint`), pelo comando do padrão
+    (`ESLINT_BIN`) ou pelo script (`ESLINT_SCRIPT`). Só conta o que está no lugar do comando: uma
+    pasta ou um pacote chamado `eslint` é argumento."""
+    calls: set[str] = set()
+    for words in simple_commands(command):
+        called = without_launchers(words)
+        if not called:
+            continue
+        if re.search(r"\s", called[0]):  # o texto do `bash -c`
+            calls |= eslint_calls(called[0])
+            continue
+        if called[0] == "run":
+            called = [word for word in called[1:] if not word.startswith("-")]
+            calls |= {ESLINT_SCRIPT} & set(called[:1])
+            continue
+        # O binário por qualquer caminho, com a versão do `npx eslint@10`.
+        name = PurePosixPath(called[0]).name.partition("@")[0].removesuffix(".js")
+        calls |= {ESLINT_TOOL, ESLINT_BIN, ESLINT_SCRIPT} & {name}
+    return calls
+
+
+def script_problems(path: str, text: str) -> list[str]:
+    """Os scripts de um `package.json` que rodam o ESLint sem passar pelo `welt-eslint`, ou com
+    limite de memória próprio."""
+    try:
+        scripts = table(table(json.loads(text)).get("scripts"))
+    except json.JSONDecodeError as error:
+        return [f"{path}: invalid JSON ({error})"]
+    problems: list[str] = []
+    for name, value in scripts.items():
+        command = str(value)
+        calls = eslint_calls(command)
+        if name == ESLINT_SCRIPT and command != ESLINT_BIN:
+            problems.append(f"{path}: script `{name}` must be exactly `{ESLINT_BIN}`")
+        elif ESLINT_TOOL in calls:
+            problems.append(
+                f"{path}: script `{name}` runs `eslint` directly: call `pnpm run {ESLINT_SCRIPT}`"
+            )
+        elif calls and HEAP_FLAG.search(command):
+            problems.append(f"{path}: script `{name}` {HEAP_PROBLEM}")
+    return problems
+
+
+def eslint_script_problems(manifests: dict[str, str]) -> list[str]:
+    """O ESLint dos `package.json` pelo `welt-eslint`."""
+    return [
+        problem
+        for path, text in sorted(manifests.items())
+        if PurePosixPath(path).name == PACKAGE_JSON
+        for problem in script_problems(path, text)
     ]
 
 
@@ -193,16 +317,22 @@ def unquote(value: str) -> str:
 
 def key_values(lines: list[Line], column: int) -> dict[str, str]:
     """As chaves na coluna `column`, cada uma com o valor inteiro: o da linha dela e o das linhas de
-    baixo (texto em bloco, `entry: >-`, ou lista), juntos por espaço."""
+    baixo (texto em bloco, `entry: >-`, ou lista), juntos por espaço, ou por quebra de linha no
+    texto literal (`entry: |`), em que cada linha é um comando."""
     parts: dict[str, list[str]] = {}
+    literal: set[str] = set()
     current: list[str] = []
     for line in lines:
         if line.indent == column and (match := KEY.match(line.content)):
             value = line.content[match.end() :].strip()
             current = parts[match["key"]] = [] if BLOCK_SCALAR.fullmatch(value) else [value]
+            if value.startswith("|"):
+                literal.add(match["key"])
         else:
             current.append(line.content)
-    return {key: unquote(" ".join(value)) for key, value in parts.items()}
+    return {
+        key: unquote(("\n" if key in literal else " ").join(value)) for key, value in parts.items()
+    }
 
 
 def parse_item(lines: list[Line], standards: bool) -> Hook:
@@ -320,10 +450,25 @@ def serial_problems(hooks: list[Hook]) -> list[str]:
     ]
 
 
+def eslint_entry_problems(hooks: list[Hook]) -> list[str]:
+    """Todo hook local do ESLint pelo script `lint:files`, sem limite de memória próprio: é o que
+    garante o mesmo comando no commit, na CI e à mão."""
+    problems: list[str] = []
+    for hook in hooks:
+        if not is_eslint(hook):
+            continue
+        entry = hook.fields.get("entry", "")
+        if eslint_calls(entry) != {ESLINT_SCRIPT}:
+            problems.append(f"{CONFIG}: hook `{hook.id}` must run `pnpm run {ESLINT_SCRIPT}`")
+        if HEAP_FLAG.search(entry):
+            problems.append(f"{CONFIG}: hook `{hook.id}` {HEAP_PROBLEM}")
+    return problems
+
+
 def is_eslint(hook: Hook) -> bool:
     """O hook local que roda o ESLint, pelo `id` ou pelo comando (qualquer `id`)."""
-    runs_eslint = ESLINT_COMMAND.search(hook.fields.get("entry", ""))
-    return not hook.standards and (hook.id == ESLINT_HOOK or runs_eslint is not None)
+    runs_eslint = bool(eslint_calls(hook.fields.get("entry", "")))
+    return not hook.standards and (hook.id == ESLINT_HOOK or runs_eslint)
 
 
 def is_prettier(hook: Hook) -> bool:
@@ -434,6 +579,7 @@ def hook_problems(text: str, code_paths: list[str]) -> list[str]:
         *stages_problems(lines),
         *install_problems(lines),
         *serial_problems(hooks),
+        *eslint_entry_problems(hooks),
         *prettier_problems(hooks, code_paths),
     ]
 
@@ -496,11 +642,14 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if found or hook_issues else 0
     found, version = config_problems(text)
     paths = manifest_paths()
+    script_issues: list[str] = []
     if version is not None and paths is not None:
         manifests = {path: Path(path).read_text(encoding="utf-8") for path in paths}
         found += package_problems(manifests, version)
+        script_issues = eslint_script_problems(manifests)
     report("outside the single version of the standards", found)
-    return 1 if found or hook_issues or paths is None else 0
+    report("ESLint outside the standards command", script_issues)
+    return 1 if found or hook_issues or script_issues or paths is None else 0
 
 
 if __name__ == "__main__":

@@ -15,7 +15,12 @@
       "default": "./index.mjs"
     }
   },
+  "bin": {
+    "welt-eslint": "./cli.mjs"
+  },
   "files": [
+    "cli.mjs",
+    "git.mjs",
     "index.mjs",
     "index.d.ts",
     "architecture.mjs",
