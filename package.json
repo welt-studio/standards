@@ -30,7 +30,7 @@
   "scripts": {
     "test": "pnpm --recursive --no-bail run test",
     "lint": "pnpm run lint:files .",
-    "lint:files": "eslint --max-warnings=0 --no-warn-ignored",
+    "lint:files": "welt-eslint",
     "type-check": "tsc --noEmit",
     "knip": "knip --no-progress --include files,dependencies,unlisted,unresolved,binaries,duplicates"
   }

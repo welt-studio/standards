@@ -13,7 +13,6 @@
  *     query: true,
  *   });
  */
-import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
 import js from "@eslint/js";
@@ -33,7 +32,8 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 import { architectureConfigs, architectureSettings } from "./architecture.mjs";
-import { testFiles, toolConfigFiles, unitTestFiles } from "./files.mjs";
+import { escapeGlob, testFiles, toolConfigFiles, unitTestFiles } from "./files.mjs";
+import { gitFiles, tsconfigFiles } from "./git.mjs";
 import { i18nConfigs } from "./i18n.mjs";
 import versionedIgnores from "./ignores.json" with { type: "json" };
 import { complexityRules, weltPlugin } from "./rules.mjs";
@@ -259,29 +259,11 @@ const commonIgnores = [
  * repositório git (ou sem o git instalado), não ignora nada a mais.
  */
 function gitIgnored(dir) {
-  let output;
-  try {
-    output = execFileSync(
-      "git",
-      ["ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"],
-      {
-        cwd: dir,
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-        maxBuffer: 64 * 1024 * 1024,
-      },
-    );
-  } catch {
-    return [];
-  }
-  return output
-    .split("\0")
-    .filter(Boolean)
-    .map((path) => {
-      // Nome de arquivo é literal: escapa o que o minimatch leria como glob (rota `[id]`, por exemplo).
-      const literal = path.replace(/[*?[\]{}()!]/g, "\\$&");
-      return literal.endsWith("/") ? `${literal}**` : literal;
-    });
+  const args = ["--others", "--ignored", "--exclude-standard", "--directory"];
+  return (gitFiles(dir, args) ?? []).map((path) => {
+    const literal = escapeGlob(path);
+    return literal.endsWith("/") ? `${literal}**` : literal;
+  });
 }
 
 /**
@@ -296,21 +278,8 @@ function gitIgnored(dir) {
  * `git add`.
  */
 function typescriptProjects(dir) {
-  let output;
-  try {
-    output = execFileSync("git", ["ls-files", "-z", "--", "tsconfig.json", "**/tsconfig.json"], {
-      cwd: dir,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    });
-  } catch {
-    return [dir];
-  }
-  const projects = output
-    .split("\0")
-    .filter(Boolean)
-    .map((file) => join(dir, file));
-  return projects.length > 0 ? projects : [dir];
+  const projects = tsconfigFiles(dir);
+  return projects.length > 0 ? projects.map((file) => join(dir, file)) : [dir];
 }
 
 // Regras que não dependem de tipo: valem nos arquivos com tipo e nos que estão fora do `tsconfig`.

@@ -364,6 +364,29 @@ do processo, como na extensão ESLint do VS Code com uma pasta aberta que não �
 `import-x/no-cycle` não acusam nada no editor. Na linha de comando, no pre-commit e na CI o padrão
 vale inteiro. A saída é a correção upstream (débito em `docs/TECH_DEBT.md`).
 
+### Rodar o ESLint: `welt-eslint`
+
+O pacote traz o comando `welt-eslint`, e todo projeto roda o ESLint por ele, no script `lint:files`:
+
+```json
+"lint:files": "welt-eslint"
+```
+
+O lint tipado abre um programa TypeScript por `tsconfig.json` e guarda todos até o processo acabar:
+num monorepo, um ESLint só soma a memória de todos os pacotes (issue #36). O `welt-eslint` roda um
+ESLint por `tsconfig.json`, um depois do outro, com o mesmo resultado, inclusive o ciclo de imports
+entre pacotes. As opções da linha de comando (`--max-warnings=0`, `--no-warn-ignored`) e o limite de
+memória de cada processo são dele, iguais em todo projeto (`eslint/cli.mjs`).
+
+- Recebe arquivos e pastas; sem nenhum, a pasta atual. As opções do ESLint passam adiante, com o
+  valor por `=` (`--ignore-pattern=docs/**`). O relatório único (`--output-file`, `--format=json` ou
+  `html`) só vale com um `tsconfig.json` por vez: com mais, reprova em vez de sair pela metade.
+- **Pacote que passa do limite reprova com o nome dele.** A saída é dividi-lo, cada parte com o seu
+  `tsconfig.json`; o limite não sobe por projeto.
+- O `standards-version` reprova o `lint:files` com outro comando, o `eslint` chamado direto num
+  script ou no hook, e o `--max-old-space-size` escrito no projeto. Os scripts só são conferidos fora
+  do `--hooks-only`: no preflight, o projeto ainda está na versão anterior.
+
 ### Ignores comuns
 
 O que está no git e não é nosso para lintar, formatar ou acusar — saída de gerador (`**/*.gen.ts`,
