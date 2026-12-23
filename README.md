@@ -1110,6 +1110,7 @@ cópia: o projeto é dono do `[tool.pytest.ini_options]` e do `[tool.coverage]`,
 | `[tool.coverage.run]` `branch = true`, `source`, sem `omit`                                                                      | a cobertura conta os dois lados de cada `if`, sobre todo o código da aplicação                                         |
 | `[tool.coverage.report]` `fail_under = 80`                                                                                       | piso igual para todos (o do front é o mesmo)                                                                           |
 | `[dependency-groups] dev` com `pytest-cov`, `pytest-xdist`, `pytest-randomly`, `pytest-timeout`, `pytest-socket`, `time-machine` | cobertura, paralelismo, ordem aleatória (pega teste que depende de outro), timeout, rede bloqueada, relógio controlado |
+| `asyncio_default_fixture_loop_scope`, no projeto com `pytest-asyncio`                                                            | sem a chave o plugin avisa ao iniciar, e a partir do pytest 9.2 o aviso reprova antes de qualquer teste                |
 
 O filtro de avisos do Python vale para o processo inteiro: com só `"error"`, um aviso que nasce
 dentro do diffusers ou do transformers reprova teste nosso, e a saída viraria corrigir lib de
