@@ -25,6 +25,7 @@ CARGO_KIND = re.compile(r"^(?:registry|sparse|git)\+")
 # A pasta do projeto também diz de onde o pnpm baixa: o lockfile omite a URL do pacote que está no
 # endereço padrão do registro configurado.
 NPMRC, WORKSPACE = ".npmrc", "pnpm-workspace.yaml"
+PACKAGE_JSON, PNPM_LOCKFILE = "package.json", "pnpm-lock.yaml"
 NPMRC_REGISTRY = re.compile(r"^\s*(?:@[^:=\s]+:)?registry\s*=\s*(?P<url>\S*)", re.MULTILINE)
 WORKSPACE_REGISTRY = re.compile(r"^[\"']?\w*regist(?:ry|ries)[\"']?:", re.IGNORECASE)
 PACKAGES = "packages:"

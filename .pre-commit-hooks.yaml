@@ -131,9 +131,10 @@
 
 # Confere a política de scripts de instalação do pnpm (`strictDepBuilds: false`, sem `allowBuilds`,
 # npm recusado pelo `devEngines`) e o `trustPolicy: no-downgrade`: na raiz, ou na pasta do `pnpm-workspace.yaml` passada em `args`.
+# O pacote do catálogo declarado com faixa própria num `package.json` do workspace também reprova.
 # E a tag da imagem `ghcr.io/pnpm/pnpm` dos Dockerfiles versionados contra o `packageManager`.
 - id: pnpm-base
-  name: pnpm-base (scripts de instalação e confiança, padrão da Welt Studio)
+  name: pnpm-base (scripts de instalação, confiança e catálogo, padrão da Welt Studio)
   entry: hooks/check_pnpm.py
   language: script
   pass_filenames: false

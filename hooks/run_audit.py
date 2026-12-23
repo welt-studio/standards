@@ -31,6 +31,7 @@ from parsed import Table, items, table
 from repo import git_paths
 from sources import (
     NPMRC,
+    PNPM_LOCKFILE,
     WORKSPACE,
     approved_sources,
     cargo_sources,
@@ -48,7 +49,7 @@ SUBJECTS = {VULNERABILITY: "id", SOURCE: "url"}
 TOOLS = sync_base.ROOT / "audit" / "tools.toml"
 PNPM, PIP, CARGO = "pnpm", "pip", "cargo"
 # O lockfile que diz que a pasta usa a ferramenta.
-LOCKFILES = {PNPM: "pnpm-lock.yaml", PIP: "uv.lock", CARGO: "Cargo.lock"}
+LOCKFILES = {PNPM: PNPM_LOCKFILE, PIP: "uv.lock", CARGO: "Cargo.lock"}
 # Quem lê as fontes de cada lockfile.
 SOURCES = {PNPM: pnpm_sources, PIP: uv_sources, CARGO: cargo_sources}
 VERSION = re.compile(r"\d+(?:\.\d+)+")

@@ -20,6 +20,31 @@ trustPolicy: no-downgrade
 catalog:
   vitest: 5.0.5
 """
+LOCKFILE = """\
+---
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    configDependencies: {}
+---
+lockfileVersion: '9.0'
+
+importers:
+
+  .: {}
+
+  packages/ui:
+    dependencies:
+      vitest:
+        specifier: 'catalog:'
+        version: 5.0.5
+
+packages:
+
+  vitest@5.0.5: {}
+"""
 MANAGER: Table = {"name": "pnpm", "version": "12.14.0", "onFail": "download"}
 PACKAGE: Table = {"devEngines": {"packageManager": MANAGER}}
 
@@ -49,14 +74,16 @@ def test_missing_strict_dep_builds_fails() -> None:
         "dangerouslyAllowAllBuilds: true\n",
         "ignoreScripts: true\n",
         "trustPolicyIgnoreAfter: 43200\n",
+        "sharedWorkspaceLockfile: false\n",
         "trustLockfile: true\n",
         '"trustLockfile": true\n',
+        "trustLockfile : true\n",
     ],
 )
 def test_replaced_settings_fail(block: str) -> None:
     found = check_pnpm.workspace_problems(WORKSPACE + block)
     assert len(found) == 1
-    assert block.split(":", maxsplit=1)[0].strip('"') in found[0]
+    assert block.split(":", maxsplit=1)[0].strip('" ') in found[0]
 
 
 @pytest.mark.parametrize("value", ["", "trustPolicy: off\n"])
@@ -149,10 +176,108 @@ def test_main_reads_the_folder(tmp_path: Path, capsys: pytest.CaptureFixture[str
     assert "ignoreScripts" in capsys.readouterr().err
 
 
-def test_main_passes_on_complete_folder(tmp_path: Path) -> None:
-    (tmp_path / "pnpm-workspace.yaml").write_text(WORKSPACE, encoding="utf-8")
-    (tmp_path / "package.json").write_text(json.dumps(PACKAGE), encoding="utf-8")
-    assert check_pnpm.main([str(tmp_path)]) == 0
+def test_main_passes_on_complete_folder(monorepo: Path) -> None:
+    assert check_pnpm.main([str(monorepo)]) == 0
+
+
+@pytest.fixture
+def monorepo(tmp_path: Path) -> Path:
+    write(tmp_path / "pnpm-workspace.yaml", WORKSPACE)
+    write(tmp_path / "pnpm-lock.yaml", LOCKFILE)
+    write(tmp_path / "package.json", json.dumps(PACKAGE))
+    return tmp_path
+
+
+def write_ui(folder: Path, section: str, spec: str) -> None:
+    write(folder / "packages/ui/package.json", json.dumps({section: {"vitest": spec, "zod": "^4"}}))
+
+
+def test_workspace_members_come_from_both_lockfile_documents() -> None:
+    assert check_pnpm.workspace_members(LOCKFILE) == [".", "packages/ui"]
+
+
+@pytest.mark.parametrize(
+    "catalog",
+    [
+        "catalog:\n  # motivo\n\n  vitest: 5.0.5 # motivo\n",
+        'catalog:\n  "vitest": 5.0.5\n',
+        '"catalog":\n  vitest: 5.0.5\n',
+        "catalog :\n  vitest: 5.0.5\n",
+        "catalogs:\n  legacy:\n    react: ^18\n  next:\n    vitest: 6.0.0\nhoist: true\n",
+        "catalog: {}\n'catalogs':\n  next:\n    vitest: 6.0.0\n",
+    ],
+)
+def test_every_form_of_the_catalog_is_read(monorepo: Path, catalog: str) -> None:
+    write(monorepo / "pnpm-workspace.yaml", catalog)
+    write_ui(monorepo, "dependencies", "^5.0.0")
+    assert len(check_pnpm.catalog_problems(monorepo)) == 1
+
+
+@pytest.mark.parametrize("section", check_pnpm.DEPENDENCY_SECTIONS)
+def test_catalog_package_with_its_own_range_fails(
+    monorepo: Path, section: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_ui(monorepo, section, "^5.0.0")
+    assert check_pnpm.main([str(monorepo)]) == 1
+    err = capsys.readouterr().err
+    assert f'packages/ui/package.json: `{section}`: "vitest": "catalog:", not "^5.0.0"' in err
+    assert "zod" not in err
+
+
+@pytest.mark.parametrize("spec", ["catalog:", "catalog:legacy"])
+def test_catalog_package_from_the_catalog_passes(monorepo: Path, spec: str) -> None:
+    write_ui(monorepo, "peerDependencies", spec)
+    assert check_pnpm.main([str(monorepo)]) == 0
+
+
+def test_root_package_follows_the_catalog(monorepo: Path) -> None:
+    write(
+        monorepo / "package.json", json.dumps({**PACKAGE, "devDependencies": {"vitest": "5.0.5"}})
+    )
+    assert len(check_pnpm.catalog_problems(monorepo)) == 1
+
+
+def test_package_outside_the_workspace_is_not_checked(monorepo: Path) -> None:
+    write(
+        monorepo / "test/fixture/package.json",
+        json.dumps({"dependencies": {"vitest": "^4.0.0"}}),
+    )
+    assert check_pnpm.main([str(monorepo)]) == 0
+
+
+@pytest.mark.parametrize(
+    "catalog",
+    [
+        "catalog: { vitest: 5.0.5 }\n",
+        "catalogs: { next: { vitest: 6.0.0 } }\n",
+        "catalogs:\n  next: { vitest: 6.0.0 }\n",
+    ],
+)
+def test_inline_catalog_fails(monorepo: Path, catalog: str) -> None:
+    write(monorepo / "pnpm-workspace.yaml", catalog)
+    found = check_pnpm.catalog_problems(monorepo)
+    assert len(found) == 1
+    assert "one catalog package per line" in found[0]
+
+
+def test_package_removed_from_the_folder_is_skipped(monorepo: Path) -> None:
+    assert not (monorepo / "packages/ui").exists()
+    assert check_pnpm.catalog_problems(monorepo) == []
+
+
+def test_catalog_without_the_lockfile_fails(monorepo: Path) -> None:
+    (monorepo / "pnpm-lock.yaml").unlink()
+    found = check_pnpm.catalog_problems(monorepo)
+    assert len(found) == 1
+    assert "pnpm-lock.yaml: missing" in found[0]
+
+
+def test_invalid_workspace_package_is_reported(
+    monorepo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write(monorepo / "packages/ui/package.json", "{")
+    assert check_pnpm.main([str(monorepo)]) == 1
+    assert "packages/ui/package.json: not valid JSON" in capsys.readouterr().err
 
 
 def test_main_without_files_fails(tmp_path: Path) -> None:
@@ -171,6 +296,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Projeto no padrão: o workspace em `web/`, com o Dockerfile na versão do pnpm dele."""
     write(tmp_path / "web/pnpm-workspace.yaml", WORKSPACE)
     write(tmp_path / "web/package.json", json.dumps(PACKAGE))
+    write(tmp_path / "web/pnpm-lock.yaml", LOCKFILE)
     write(tmp_path / "web/Dockerfile", "FROM ghcr.io/pnpm/pnpm:12.14.0 AS deps\nRUN pnpm i\n")
     git(tmp_path, "init", "-q")
     git(tmp_path, "add", ".")

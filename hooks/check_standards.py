@@ -31,7 +31,7 @@ import run_audit
 import sync_base
 from parsed import table
 from repo import git_paths
-from sources import WORKSPACE
+from sources import PACKAGE_JSON, WORKSPACE
 from yaml_lines import Line, block, meaningful_lines
 
 HOOK = "standards-version"
@@ -50,7 +50,6 @@ PACKAGE = re.compile(
     r"(?:github:welt-studio/standards#|welt-studio/standards/\.github/workflows/[\w.-]+@)"
     r"(?P<ref>[^&\"'\s#]+)"
 )
-PACKAGE_JSON = "package.json"
 MANIFESTS = (PACKAGE_JSON, WORKSPACE)
 # Os hooks que todo projeto declara na entrada do standards, só com o `id`: a única declaração da
 # lista (o `--skip` da CI também a lê). Este primeiro, porque sem ele nada daqui roda no commit.
