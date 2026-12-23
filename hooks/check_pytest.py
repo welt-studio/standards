@@ -58,6 +58,10 @@ REQUIRED_PLUGINS = (
     "pytest-socket",
     "time-machine",
 )
+# Sem a chave, o pytest-asyncio avisa ao iniciar, e a partir do pytest 9.2 o `filterwarnings` do
+# padrão faz o aviso reprovar antes de qualquer teste.
+ASYNCIO_PLUGIN = "pytest-asyncio"
+ASYNCIO_SCOPE = "asyncio_default_fixture_loop_scope"
 
 
 def addopts_tokens(value: object) -> list[str]:
@@ -170,13 +174,21 @@ def plugin_problems(config: Table) -> list[str]:
     return [f"[dependency-groups] dev com: {', '.join(missing)}"]
 
 
+def asyncio_problems(config: Table, options: Table) -> list[str]:
+    if ASYNCIO_PLUGIN not in dev_dependencies(config) or options.get(ASYNCIO_SCOPE):
+        return []
+    return [f'[tool.pytest.ini_options] {ASYNCIO_SCOPE} = "function" ({ASYNCIO_PLUGIN} in use)']
+
+
 def problems(config: Table) -> list[str]:
     tool = table(config.get("tool"))
+    options = table(table(tool.get("pytest")).get("ini_options"))
     sources = items(table(table(tool.get("coverage")).get("run")).get("source"))
     return (
-        pytest_problems(table(table(tool.get("pytest")).get("ini_options")), sources)
+        pytest_problems(options, sources)
         + coverage_problems(table(tool.get("coverage")))
         + plugin_problems(config)
+        + asyncio_problems(config, options)
     )
 
 

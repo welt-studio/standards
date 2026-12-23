@@ -216,6 +216,19 @@ def test_missing_plugins_are_listed() -> None:
     assert found == [f"[dependency-groups] dev com: {missing}"]
 
 
+def test_pytest_asyncio_needs_the_fixture_loop_scope() -> None:
+    plugins = [
+        *items(node(COMPLETE, ("dependency-groups",))["dev"]),
+        f"{check_pytest.ASYNCIO_PLUGIN}==1.5.0",
+    ]
+    with_plugin: dict[tuple[str, ...], object] = {("dependency-groups", "dev"): plugins}
+    found = check_pytest.problems(edited(with_plugin))
+    assert len(found) == 1
+    assert check_pytest.ASYNCIO_SCOPE in found[0]
+    scope = (*OPTIONS, check_pytest.ASYNCIO_SCOPE)
+    assert check_pytest.problems(edited({**with_plugin, scope: "function"})) == []
+
+
 def test_main_reads_the_package_folder(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     (tmp_path / "pyproject.toml").write_text("[tool.pytest.ini_options]\n", encoding="utf-8")
     assert check_pytest.main([str(tmp_path)]) == 1
