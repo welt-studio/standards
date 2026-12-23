@@ -17,10 +17,11 @@ import sys
 from pathlib import Path
 
 from parsed import table
+from sources import PACKAGE_JSON, PNPM_LOCKFILE
 from sync_base import ROOT
 
 HOOK = "eslint-version"
-STANDARD = ROOT / "eslint" / "package.json"
+STANDARD = ROOT / "eslint" / PACKAGE_JSON
 # Os que andam juntos com o ESLint; os plugins vêm dentro do pacote, em versão fixa.
 PINNED = ("eslint", "@eslint/js", "typescript-eslint")
 EXACT_VERSION = re.compile(r"\d+\.\d+\.\d+")
@@ -67,7 +68,7 @@ def main(args: list[str]) -> int:
     if len(args) > 1:
         sys.stderr.write("uso: check_eslint.py [pasta]\n")
         return 2
-    lockfile = Path(*args) / "pnpm-lock.yaml"
+    lockfile = Path(*args) / PNPM_LOCKFILE
     if not lockfile.is_file():
         sys.stderr.write(f"{HOOK}: não existe: {lockfile}\n")
         return 1
