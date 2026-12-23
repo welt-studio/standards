@@ -260,6 +260,26 @@
   módulo comum (ex.: `hooks/precommit_config.py`) e fazer o `declares_python` usá-lo, com os testes
   de leitura no módulo novo.
 
+### [Audit] O registro do npm é lido da config do projeto, porque o lockfile do pnpm nem sempre o diz
+
+- [ ] **Severidade**: Baixa · `2026-12-23`
+- **Arquivos**: `hooks/sources.py` (`registry_problems`)
+- **Descrição**: o pnpm omite do lockfile a URL do pacote que está no endereço padrão do registro
+  configurado. O hook `audit` cobre a omissão conferindo o `.npmrc` e o `pnpm-workspace.yaml`
+  versionados; registro trocado fora do repo (config do usuário, variável de ambiente, `.pnpmfile.cjs`)
+  não aparece.
+- **Sugestão**: medir o `lockfileIncludeTarballUrl` do pnpm, que gravaria a URL de todo pacote. Se
+  servir, exigir no `pnpm-base`, refazer os lockfiles dos projetos e apagar a leitura da config.
+
+### [Hooks] Dois leitores do `pnpm-lock.yaml` e dois do `uv.lock`
+
+- [ ] **Severidade**: Baixa · `2026-12-23`
+- **Arquivos**: `hooks/sources.py` (`pnpm_packages`, `uv_sources`), `hooks/check_eslint.py`
+  (`installed_versions`), `hooks/run_audit.py` (`not_on_pypi`)
+- **Descrição**: achado do `/simplify` da checagem de fontes. Cada par lê a mesma parte do lockfile
+  para um fim diferente; uma mudança de formato pede conserto em dois lugares.
+- **Sugestão**: um leitor por lockfile, num módulo só, que os dois hooks usam.
+
 ### [ESLint] `no-unsafe-class-instance-assignment` desligada no padrão inteiro (risco aceito)
 
 - [ ] **Severidade**: Média · `2026-12-08`

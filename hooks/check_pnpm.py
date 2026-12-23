@@ -22,6 +22,7 @@ from pathlib import Path
 
 import dockerfiles
 from parsed import Table, table
+from sources import WORKSPACE
 
 HOOK = "pnpm-base"
 PNPM_IMAGE = "ghcr.io/pnpm/pnpm"
@@ -106,7 +107,7 @@ def main(args: list[str]) -> int:
         sys.stderr.write("uso: check_pnpm.py [pasta]\n")
         return 2
     folder = Path(*args)
-    workspace = folder / "pnpm-workspace.yaml"
+    workspace = folder / WORKSPACE
     package = folder / "package.json"
     missing = [str(path) for path in (workspace, package) if not path.is_file()]
     if missing:

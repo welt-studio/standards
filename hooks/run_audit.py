@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Hook `audit`: a auditoria de dependências do projeto (pnpm audit, pip-audit e cargo audit), no
-push e na CI, com a mesma regra nos dois.
+"""Hook `audit`: a auditoria de dependências do projeto (a fonte de cada uma, pnpm audit, pip-audit
+e cargo audit), no push e na CI, com a mesma regra nos dois.
 
 O push já exige rede, e vulnerabilidade nova aparece sem o lockfile mudar: o hook roda em todo
 push, no repo inteiro. As pastas vêm dos lockfiles versionados (`pnpm-lock.yaml`, `uv.lock`,
 `Cargo.lock`), sem lista no projeto. A exceção é a do `.audit-exceptions.toml` da raiz, cada uma com
 motivo e validade; vencida, reprova até alguém corrigir a dependência ou renovar com motivo novo
-(PO, `2026-12-02`). As regras estão no README, seção da auditoria.
+(PO, `2026-12-02`). A dependência de fonte fora do `audit/sources.toml` também reprova
+(`sources.py`), com a exceção no `[[source]]` do mesmo arquivo. As regras estão no README, seção da
+auditoria.
 
 As versões do pip-audit e do cargo-audit são as do `audit/tools.toml` deste repo (a única
 declaração). O `audit.yml` roda este script na versão do workflow, com `--setup` antes, para
@@ -21,19 +23,34 @@ import subprocess
 import sys
 import tempfile
 import tomllib
-from pathlib import Path, PurePosixPath
+from collections.abc import Iterable
+from pathlib import Path
 
 import sync_base
 from parsed import Table, items, table
 from repo import git_paths
+from sources import (
+    NPMRC,
+    WORKSPACE,
+    approved_sources,
+    cargo_sources,
+    pnpm_sources,
+    registry_problems,
+    source_problems,
+    uv_sources,
+)
 
 HOOK = "audit"
 EXCEPTIONS = Path(".audit-exceptions.toml")
-EXCEPTION_KEYS = ("id", "tool", "reason", "expires")
+# As listas do arquivo, cada uma com a chave que diz o que ela aceita: a vulnerabilidade ou a fonte.
+VULNERABILITY, SOURCE = "exception", "source"
+SUBJECTS = {VULNERABILITY: "id", SOURCE: "url"}
 TOOLS = sync_base.ROOT / "audit" / "tools.toml"
 PNPM, PIP, CARGO = "pnpm", "pip", "cargo"
 # O lockfile que diz que a pasta usa a ferramenta.
 LOCKFILES = {PNPM: "pnpm-lock.yaml", PIP: "uv.lock", CARGO: "Cargo.lock"}
+# Quem lê as fontes de cada lockfile.
+SOURCES = {PNPM: pnpm_sources, PIP: uv_sources, CARGO: cargo_sources}
 VERSION = re.compile(r"\d+(?:\.\d+)+")
 # O `source` do `uv.lock` que é o próprio projeto (ou um membro do workspace): fica de fora pelo
 # `--no-emit-project`, e não é dependência para auditar.
@@ -46,9 +63,9 @@ def tool_versions() -> dict[str, str]:
     return {name: value for name, value in data.items() if isinstance(value, str)}
 
 
-def exception_error(entry: Table, today: datetime.date) -> str | None:
-    name = entry.get("id") or "?"
-    missing = [key for key in EXCEPTION_KEYS if not entry.get(key)]
+def exception_error(entry: Table, subject: str, today: datetime.date) -> str | None:
+    name = entry.get(subject) or "?"
+    missing = [key for key in (subject, "tool", "reason", "expires") if not entry.get(key)]
     if missing:
         return f"{EXCEPTIONS}: {name}: missing {', '.join(missing)}"
     tool = entry["tool"]
@@ -63,40 +80,60 @@ def exception_error(entry: Table, today: datetime.date) -> str | None:
     return None
 
 
-def read_exceptions(today: datetime.date) -> tuple[dict[str, list[str]], list[str]]:
-    """Os ids aceitos por ferramenta, e os erros da lista: entrada sem motivo, sem validade,
-    vencida ou de ferramenta que não existe."""
-    ignored: dict[str, list[str]] = {tool: [] for tool in LOCKFILES}
+def read_exceptions(today: datetime.date) -> tuple[dict[str, dict[str, list[str]]], list[str]]:
+    """O que cada lista aceita por ferramenta (ids e URLs), e os erros: entrada sem motivo, sem
+    validade, vencida ou de ferramenta que não existe."""
+    accepted: dict[str, dict[str, list[str]]] = {
+        kind: {tool: [] for tool in LOCKFILES} for kind in SUBJECTS
+    }
     if not EXCEPTIONS.is_file():
-        return ignored, []
+        return accepted, []
     try:
         data = tomllib.loads(EXCEPTIONS.read_text(encoding="utf-8"))
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
-        return ignored, [f"{EXCEPTIONS}: {error}"]
+        return accepted, [f"{EXCEPTIONS}: {error}"]
     errors: list[str] = []
-    for raw in items(data.get("exception")):
-        entry = table(raw)
-        if error := exception_error(entry, today):
-            errors.append(error)
-        else:
-            ignored[str(entry["tool"])].append(str(entry["id"]))
-    return ignored, errors
+    for kind, subject in SUBJECTS.items():
+        for raw in items(data.get(kind)):
+            entry = table(raw)
+            if error := exception_error(entry, subject, today):
+                errors.append(error)
+            else:
+                accepted[kind][str(entry["tool"])].append(str(entry[subject]))
+    return accepted, errors
+
+
+def versioned(names: Iterable[str]) -> list[Path] | None:
+    """Os arquivos com esses nomes, em qualquer pasta, versionados e presentes no disco (o apagado e
+    ainda não commitado fica de fora); `None` sem git."""
+    wanted = frozenset(names)
+    paths = git_paths(HOOK, ["ls-files", "-z", "--", *(f"*{name}" for name in wanted)])
+    if paths is None:
+        return None
+    return sorted(
+        Path(path) for path in paths if Path(path).name in wanted and Path(path).is_file()
+    )
 
 
 def lock_dirs() -> dict[str, list[Path]] | None:
-    """As pastas de cada ferramenta, pelos lockfiles versionados e presentes no disco (o apagado e
-    ainda não commitado fica de fora); `None` sem git."""
-    paths = git_paths(HOOK, ["ls-files", "-z", "--", *(f"*{name}" for name in LOCKFILES.values())])
-    if paths is None:
+    """As pastas de cada ferramenta, pelos lockfiles versionados; `None` sem git."""
+    locks = versioned(LOCKFILES.values())
+    if locks is None:
         return None
     return {
-        tool: sorted(
-            Path(path).parent
-            for path in paths
-            if PurePosixPath(path).name == name and Path(path).is_file()
-        )
+        tool: [lock.parent for lock in locks if lock.name == name]
         for tool, name in LOCKFILES.items()
     }
+
+
+def check_sources(dirs: dict[str, list[Path]], accepted: dict[str, list[str]]) -> list[str]:
+    """As dependências de fonte que nem o padrão nem o projeto aprovou, em todos os lockfiles."""
+    allowed = {tool: [*urls, *accepted[tool]] for tool, urls in approved_sources().items()}
+    problems = registry_problems(versioned([NPMRC, WORKSPACE]) or [], allowed[PNPM])
+    for tool, folders in dirs.items():
+        for folder in folders:
+            problems += source_problems(folder / LOCKFILES[tool], SOURCES[tool], allowed[tool])
+    return problems
 
 
 def not_on_pypi(lock: Path) -> tuple[list[str], list[str]]:
@@ -142,7 +179,10 @@ def pip_audit(folder: Path, ignored: list[str], version: str) -> str | None:
     uv = shutil.which("uv")
     if uv is None:
         return f"uv not found ({folder / LOCKFILES[PIP]})"
-    every, foreign = not_on_pypi(folder / LOCKFILES[PIP])
+    try:
+        every, foreign = not_on_pypi(folder / LOCKFILES[PIP])
+    except tomllib.TOMLDecodeError, UnicodeDecodeError:
+        return f"pip-audit skipped in {folder}: unreadable {LOCKFILES[PIP]}"
     if foreign:
         sys.stdout.write(f"{HOOK}: not on PyPI, left out of pip-audit: {', '.join(foreign)}\n")
     with tempfile.TemporaryDirectory() as temporary:
@@ -223,10 +263,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.setup:
         setup(dirs)
         return 0
-    ignored, errors = read_exceptions(datetime.datetime.now(tz=datetime.UTC).date())
+    accepted, errors = read_exceptions(datetime.datetime.now(tz=datetime.UTC).date())
     if errors:
         return report(errors)
-    problems = audit(dirs, ignored)
+    problems = check_sources(dirs, accepted[SOURCE]) + audit(dirs, accepted[VULNERABILITY])
     return report(problems) if problems else 0
 
 
