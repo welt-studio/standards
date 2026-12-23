@@ -1016,11 +1016,13 @@ o projeto que ainda não tinha jscpd (o Rust) corrige a duplicação que ele ach
 ## pnpm: scripts de instalação das dependências
 
 Nenhuma dependência roda script de instalação (`preinstall`/`install`/`postinstall`), e o projeto
-só se instala pelo pnpm. São duas declarações, iguais em todo projeto, sem lista de pacotes:
+só se instala pelo pnpm, que recusa a versão com menos garantia de origem que as anteriores. São três
+declarações, iguais em todo projeto:
 
 ```yaml
 # pnpm-workspace.yaml
 strictDepBuilds: false
+trustPolicy: no-downgrade
 ```
 
 ```json
@@ -1036,15 +1038,26 @@ strictDepBuilds: false
 | `strictDepBuilds: false`                                              | com ele ligado (o padrão), cada pacote com script teria de ser listado à mão como `false` só para a instalação não travar, inclusive os de outro sistema (o `fsevents` do macOS). Desligado, a instalação passa e avisa: `Ignored build scripts: …`         |
 | `devEngines.packageManager` com a versão exata e `onFail: "download"` | `npm install` reprova (`EBADDEVENGINES`) sem instalar nada, então não há `.npmrc` a manter; o pnpm de outra versão baixa e usa a do projeto, e o `pnpm/setup` da CI instala essa mesma. Sem versão, o `pnpm/setup` 3.2 recusa o projeto                     |
 | Sem `ignoreScripts` e sem `--ignore-scripts` no `pnpm install`        | já não roda script nenhum; essas formas também pulam os scripts do próprio projeto e não avisam o que foi pulado                                                                                                                                            |
+| `trustPolicy: no-downgrade`                                           | o pacote que publicava com prova de origem (assinatura do CI do projeto) e passa a publicar sem ela é o sinal de conta tomada: o pnpm recusa a versão na instalação (`ERR_PNPM_TRUST_DOWNGRADE`)                                                            |
+
+A versão recusada que for legítima entra no `trustPolicyExclude`, com o motivo em comentário e sempre
+com a versão exata: o nome só, ou uma faixa, desligaria a conferência das versões futuras.
+
+```yaml
+trustPolicyExclude:
+  # Publicada à mão pelo mesmo mantenedor; sai quando subir para a 5.2.0 ou mais nova.
+  - reselect@5.1.1
+```
 
 O hook `pnpm-base` (`hooks/check_pnpm.py`) trava a política: reprova o commit se faltar o
-`strictDepBuilds: false` ou o `devEngines.packageManager` completo, ou se voltar `allowBuilds`,
-`onlyBuiltDependencies`, `dangerouslyAllowAllBuilds`, `ignoreScripts` ou o `packageManager` (a
-segunda declaração da versão). Também reprova a tag da imagem `ghcr.io/pnpm/pnpm` num Dockerfile
+`strictDepBuilds: false`, o `trustPolicy: no-downgrade` ou o `devEngines.packageManager` completo,
+ou se voltar `allowBuilds`, `onlyBuiltDependencies`, `dangerouslyAllowAllBuilds`, `ignoreScripts` ou
+o `packageManager` (a segunda declaração da versão), ou se entrar `trustPolicyIgnoreAfter`,
+`trustLockfile` (que pula a conferência) ou exceção sem versão exata ou sem motivo. Também reprova a tag da imagem `ghcr.io/pnpm/pnpm` num Dockerfile
 versionado que divirja da versão do `devEngines.packageManager`, por variável ou sem tag: o Renovate
 sobe as duas juntas, e o hook pega a escrita à mão. Versões antigas do pnpm 12 reescrevem o
-`pnpm-workspace.yaml` a cada instalação com um `allowBuilds` de placeholders, que o hook então acusa:
-o `onFail: "download"` evita isso, porque o pnpm troca de versão sozinho.
+`pnpm-workspace.yaml` a cada instalação com um `allowBuilds` de placeholders, que o hook então
+acusa: o `onFail: "download"` evita isso, porque o pnpm troca de versão sozinho.
 
 ```yaml
 # .pre-commit-config.yaml

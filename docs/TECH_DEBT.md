@@ -271,6 +271,17 @@
 - **Sugestão**: medir o `lockfileIncludeTarballUrl` do pnpm, que gravaria a URL de todo pacote. Se
   servir, exigir no `pnpm-base`, refazer os lockfiles dos projetos e apagar a leitura da config.
 
+### [pnpm] O `minimumReleaseAgeExclude` aceita entrada sem versão exata
+
+- [ ] **Severidade**: Baixa · `2026-12-23`
+- **Arquivos**: `hooks/check_pnpm.py` (`trust_exclude_problems`)
+- **Descrição**: achado do `/simplify` do `trustPolicy`. O `pnpm-base` exige versão exata e motivo no
+  `trustPolicyExclude`, e nada confere a lista irmã: o nome só do pacote no `minimumReleaseAgeExclude`
+  tira os 7 dias de espera de toda versão futura dele.
+- **Sugestão**: conferir a versão exata nas duas listas com a mesma função. O motivo não serve para
+  esta, porque o `security-fix` escreve entradas nela sem comentário. Medir antes quais projetos
+  reprovariam.
+
 ### [Hooks] Dois leitores do `pnpm-lock.yaml` e dois do `uv.lock`
 
 - [ ] **Severidade**: Baixa · `2026-12-23`
