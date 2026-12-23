@@ -15,6 +15,7 @@ packages:
 
 # Nenhum script de instalação de dependência roda.
 strictDepBuilds: false # só avisa
+trustPolicy: no-downgrade
 
 catalog:
   vitest: 5.0.5
@@ -47,12 +48,62 @@ def test_missing_strict_dep_builds_fails() -> None:
         "onlyBuiltDependencies:\n  - esbuild\n",
         "dangerouslyAllowAllBuilds: true\n",
         "ignoreScripts: true\n",
+        "trustPolicyIgnoreAfter: 43200\n",
+        "trustLockfile: true\n",
+        '"trustLockfile": true\n',
     ],
 )
 def test_replaced_settings_fail(block: str) -> None:
     found = check_pnpm.workspace_problems(WORKSPACE + block)
     assert len(found) == 1
-    assert block.split(":", maxsplit=1)[0] in found[0]
+    assert block.split(":", maxsplit=1)[0].strip('"') in found[0]
+
+
+@pytest.mark.parametrize("value", ["", "trustPolicy: off\n"])
+def test_trust_policy_must_be_no_downgrade(value: str) -> None:
+    text = WORKSPACE.replace("trustPolicy: no-downgrade\n", value)
+    assert check_pnpm.workspace_problems(text) == [
+        "pnpm-workspace.yaml: `trustPolicy: no-downgrade`"
+    ]
+
+
+@pytest.mark.parametrize("line", ['trustPolicy: "no-downgrade"', "'trustPolicy': no-downgrade"])
+def test_quoted_trust_policy_passes(line: str) -> None:
+    text = WORKSPACE.replace("trustPolicy: no-downgrade", line)
+    assert check_pnpm.workspace_problems(text) == []
+
+
+@pytest.mark.parametrize("key", ["trustPolicyExclude", '"trustPolicyExclude"'])
+def test_trust_exceptions_need_the_reason(key: str) -> None:
+    text = f"{WORKSPACE}{key}:\n  # motivo\n  - reselect@5.1.1\n  - semver@6.3.1\n"
+    assert check_pnpm.workspace_problems(text) == [
+        "pnpm-workspace.yaml: `trustPolicyExclude`: the reason in a comment: - semver@6.3.1"
+    ]
+
+
+def test_trust_exceptions_of_an_exact_version_pass() -> None:
+    text = (
+        "trustPolicyExclude:\n  - reselect@5.1.1 # sai na 5.2.0\n"
+        '  # motivo\n  - "@scope/lib@1.0.0-rc.1"\nhoist: true\n'
+    )
+    assert check_pnpm.workspace_problems(WORKSPACE + text) == []
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "\n  - reselect",
+        "\n  - '@scope/lib'",
+        "\n  - reselect@^5.1.1",
+        "\n  - reselect@5.1.1 || 5.1.2",
+        "\n- reselect",
+        " [reselect]",
+    ],
+)
+def test_trust_exceptions_must_be_one_exact_version(entry: str) -> None:
+    found = check_pnpm.workspace_problems(f"{WORKSPACE}trustPolicyExclude:{entry}\n")
+    assert len(found) == 1
+    assert "trustPolicyExclude" in found[0]
 
 
 def test_nested_key_is_not_top_level() -> None:

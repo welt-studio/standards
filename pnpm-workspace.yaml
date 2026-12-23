@@ -20,3 +20,6 @@ minimumReleaseAgeExclude:
   - minimatch@11.0.10
 
 strictDepBuilds: false
+
+# Recusa a versão publicada com menos garantia de origem que as anteriores (README, "pnpm").
+trustPolicy: no-downgrade
