@@ -100,7 +100,7 @@
 # da máquina (o hook diz como instalar). O `audit.yml` roda o mesmo script na CI. Obrigatório e só
 # com o `id` (hook `standards-version`), e o `pre-push` tem de estar no `default_install_hook_types`.
 - id: audit
-  name: audit (dependências vulneráveis, padrão da Welt Studio)
+  name: audit (fonte e vulnerabilidade das dependências, padrão da Welt Studio)
   entry: hooks/run_audit.py
   language: script
   pass_filenames: false

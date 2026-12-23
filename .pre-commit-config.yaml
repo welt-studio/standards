@@ -173,7 +173,7 @@ repos:
     hooks:
       # As dependências do repo (o `pnpm-lock.yaml` e o `uv.lock` da raiz), como o hook publicado.
       - id: audit
-        name: audit (dependências vulneráveis, padrão da Welt Studio)
+        name: audit (fonte e vulnerabilidade das dependências, padrão da Welt Studio)
         entry: hooks/run_audit.py
         language: script
         pass_filenames: false

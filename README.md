@@ -635,8 +635,25 @@ exige rede.
   tem `with:`.
 - **Pacote fora do PyPI** (dependência git, url ou pasta, como um stub de um commit do repo oficial):
   o pip-audit não o resolve, então sai da conta, derivado do `uv.lock`, e o hook diz quais.
-- **Exceção**: uma lista só, no `.audit-exceptions.toml` da raiz, com `id`, `tool` (`pnpm`, `pip` ou
-  `cargo`), `reason` e `expires` (data, sem aspas); vencida, ela reprova a auditoria até alguém
+- **Fonte**: toda dependência dos lockfiles vem de um endereço do `audit/sources.toml` (npm, PyPI,
+  PyTorch, crates.io, o Node oficial e os pacotes deste repo) e está presa por hash ou commit; o que
+  não vem, ou o que o hook não reconhece, reprova (`hooks/sources.py`). O registro configurado no
+  `.npmrc` ou no `pnpm-workspace.yaml` segue a mesma lista, porque o lockfile do pnpm nem sempre o diz. É o critério que deixa o
+  Renovate juntar PR sozinho (PO, `2026-12-23`). Pasta e arquivo do próprio repo passam. A fonte de um
+  projeto só (um commit do repositório oficial, à espera de versão) entra no mesmo
+  `.audit-exceptions.toml`, com motivo e validade, e continua precisando do commit:
+
+  ```toml
+  [[source]]
+  url = "https://github.com/typeddjango/djangorestframework-stubs"
+  tool = "pip"
+  reason = "o #1108 ainda não saiu em versão; sai com a primeira depois da 3.18.2"
+  expires = 2027-03-31
+  ```
+
+- **Exceção**: um arquivo só, o `.audit-exceptions.toml` da raiz, com a vulnerabilidade em
+  `[[exception]]` (chave `id`) e a fonte em `[[source]]` (chave `url`). As duas têm `tool` (`pnpm`,
+  `pip` ou `cargo`), `reason` e `expires` (data, sem aspas); vencida, ela reprova a auditoria até alguém
   corrigir a dependência ou renovar com motivo novo.
 - **Severidade**: o `pip-audit` e o `cargo audit` não a informam e reprovam qualquer uma. O
   `cargo audit` reprova também crate retirado do registro (`yanked`); o `cargo deny` do projeto, se

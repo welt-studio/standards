@@ -51,8 +51,10 @@ known_first_party = [
     "pyproject",
     "repo",
     "run_audit",
+    "sources",
     "sync_base",
     "workflows",
+    "yaml_lines",
 ]
 
 [tool.pytest.ini_options]

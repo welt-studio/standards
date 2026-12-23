@@ -1,0 +1,24 @@
+# De onde a dependência pode vir, por ferramenta (hook `audit`, `hooks/sources.py`): a única
+# declaração. O lockfile com outra origem reprova no push e na CI, e é isso que deixa o Renovate
+# juntar PR sozinho (PO, `2026-12-23`: o critério é a fonte). Fonte de um projeto só não entra aqui:
+# vai no `[[source]]` do `.audit-exceptions.toml` dele, com motivo e validade.
+#
+# A URL vale para tudo que está abaixo dela (`https://pypi.org/simple` não aprova
+# `https://pypi.org.example.com`).
+
+pnpm = [
+  "https://registry.npmjs.org",
+  # Os pacotes deste repo (`@welt-studio/*`), que o pnpm baixa da organização pelo commit.
+  "https://codeload.github.com/welt-studio",
+  # O Node do `devEngines`. O segundo é do próprio projeto Node.js, para as imagens com musl (Alpine).
+  "https://nodejs.org/download",
+  "https://unofficial-builds.nodejs.org/download",
+]
+pip = [
+  "https://pypi.org/simple",
+  "https://files.pythonhosted.org",
+  # O PyTorch publica as compilações por CPU/GPU só no índice dele.
+  "https://download.pytorch.org",
+  "https://download-r2.pytorch.org",
+]
+cargo = ["https://github.com/rust-lang/crates.io-index"]

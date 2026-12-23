@@ -53,7 +53,17 @@ source = { registry = "https://pypi.org/simple" }
 [[package]]
 name = "drf-stubs"
 version = "3.18.2"
-source = { git = "https://github.com/typeddjango/djangorestframework-stubs?rev=abc" }
+source = { directory = "vendor/drf-stubs" }
+"""
+FORK = "https://github.com/kellpossible/cargo-i18n"
+COMMIT = "2ce7b1dfe9a8cc224288bf50cbc2a67a6de863c4"
+CARGO_GIT = f"""\
+version = 4
+
+[[package]]
+name = "i18n-config"
+version = "0.4.8"
+source = "git+{FORK}?rev={COMMIT}#{COMMIT}"
 """
 
 
@@ -149,6 +159,40 @@ def test_a_package_outside_pypi_is_left_out(
     assert "not on PyPI, left out of pip-audit: drf-stubs" in capsys.readouterr().out
 
 
+def test_an_accepted_git_package_is_left_out_of_pip_audit(project: Path) -> None:
+    lockfiles(project)
+    git_source = f'git = "{FORK}?rev={COMMIT}#{COMMIT}"'
+    write(
+        project / "backend/uv.lock",
+        UV_LOCK.replace('directory = "vendor/drf-stubs"', git_source),
+    )
+    write(
+        project / ".audit-exceptions.toml",
+        f'[[source]]\nurl = "{FORK}"\ntool = "pip"\nreason = "r"\nexpires = 2999-01-31\n',
+    )
+    assert run_audit.main([]) == 0
+    export = next(args for _, _, args in calls(project) if args[:1] == ["export"])
+    assert "drf-stubs" in export
+
+
+def test_an_unreadable_lockfile_does_not_stop_the_other_audits(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    lockfiles(project)
+    write(project / "backend/uv.lock", "<<<<<<< HEAD\n")
+    assert run_audit.main([]) == 1
+    assert "backend/uv.lock: " in capsys.readouterr().err
+    assert {tool for tool, _, _ in audits(project)} == {"pnpm", "cargo"}
+
+
+def test_an_unapproved_registry_fails(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    lockfiles(project)
+    write(project / "frontend/.npmrc", "@acme:registry=https://npm.example.com/\n")
+    git(project, "add", ".")
+    assert run_audit.main([]) == 1
+    assert "frontend/.npmrc: registry not approved: npm.example.com" in capsys.readouterr().err
+
+
 def test_valid_exceptions_reach_each_tool(project: Path) -> None:
     lockfiles(project)
     entries = [("GHSA-1", "pnpm"), ("PYSEC-2", "pip"), ("RUSTSEC-3", "cargo")]
@@ -176,6 +220,8 @@ def test_valid_exceptions_reach_each_tool(project: Path) -> None:
         ('id = "X"\ntool = "pip"\nreason = "r"\nexpires = "2999-01-31"', "without quotes"),
         ('id = "X"\ntool = "cargo"\nreason = "r"\nexpires = 2020-01-31', "expired on 2020-01-31"),
         ('id = "X"\ntool = "pip"\nreason = "r"\nexpires = 2999-01-31T00:00:00Z', "without quotes"),
+        ('[[source]]\nurl = "X"\ntool = "pip"\nreason = "r"\nexpires = 2020-01-31', "X: expired"),
+        ('[[source]]\nid = "X"\ntool = "pip"\nreason = "r"\nexpires = 2999-01-31', "missing url"),
         ('id = "X"\ntool = ["pnpm"]\nreason = "r"\nexpires = 2999-01-31', "tool ['pnpm'] not in"),
     ],
 )
@@ -183,10 +229,34 @@ def test_bad_exception_fails_before_the_tools(
     project: Path, entry: str, message: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     lockfiles(project)
-    write(project / ".audit-exceptions.toml", f"[[exception]]\n{entry}\n")
+    header = "" if entry.startswith("[[") else "[[exception]]\n"
+    write(project / ".audit-exceptions.toml", f"{header}{entry}\n")
     assert run_audit.main([]) == 1
     assert message in capsys.readouterr().err
     assert calls(project) == []
+
+
+def test_an_unapproved_source_fails_and_the_audits_still_run(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    lockfiles(project)
+    write(project / "Cargo.lock", CARGO_GIT)
+    assert run_audit.main([]) == 1
+    assert f"Cargo.lock: i18n-config: source not approved: {FORK}?rev=" in capsys.readouterr().err
+    assert {tool for tool, _, _ in audits(project)} == {"pnpm", "uv", "cargo"}
+
+
+def test_a_source_exception_is_for_one_tool(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    lockfiles(project)
+    write(project / "Cargo.lock", CARGO_GIT)
+    entry = f'[[source]]\nurl = "{FORK}"\nreason = "r"\nexpires = 2999-01-31\n'
+    write(project / ".audit-exceptions.toml", f'{entry}tool = "cargo"\n')
+    assert run_audit.main([]) == 0
+    write(project / ".audit-exceptions.toml", f'{entry}tool = "pip"\n')
+    assert run_audit.main([]) == 1
+    assert "source not approved" in capsys.readouterr().err
 
 
 def test_unreadable_exceptions_fail(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
