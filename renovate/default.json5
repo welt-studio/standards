@@ -106,6 +106,16 @@
       enabled: false,
     },
     {
+      // O compilador do Rust mora só no `rust/rust-toolchain.toml` deste repo: nos projetos, o
+      // arquivo é a cópia do hook `rust-base` (que desfaz outra versão). A imagem `rust:` de um
+      // Dockerfile tem o mesmo nome e sobe à mão, junto com a cópia (no shapeshifter-studio, um teste
+      // compara as duas): sozinha, compilaria com outro Rust.
+      description: "Rust só se propõe no standards; nos projetos ele vem do `rev` do `rust-base`.",
+      matchDepNames: ["rust"],
+      matchRepositories: ["!welt-studio/standards"],
+      enabled: false,
+    },
+    {
       // A declaração (`peerDependencies`, exata) e a raiz deste repo sobem juntas: separadas, o
       // `eslint-version` reprova o PR. O `bump` troca a versão exata pela nova; o padrão dos
       // `peerDependencies` (`widen`) escreveria uma faixa (`10.16.0 || 10.17.0`).
