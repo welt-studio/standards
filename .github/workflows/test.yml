@@ -33,9 +33,9 @@ jobs:
       # O uv exato da CI (o `[tool.uv] required-version` do pyproject é só a mínima, para o terminal);
       # o Renovate sobe esta versão (preset) e o `python-base` a confere. O ambiente ativado põe no
       # PATH o Python do `.python-version`, o mesmo em que o `uv run pre-commit` (e os hooks) rodam.
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.10"
+          version: "0.13.17"
           activate-environment: true
       # O pnpm e o Node do `devEngines` do `package.json` da raiz (o pnpm baixa o Node,
       # `onFail: "download"`): a única declaração de cada versão.

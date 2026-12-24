@@ -2,7 +2,7 @@
 # (ou da imagem do runner da CI) deixaria o `clippy -D warnings` vermelho sem mudança de código. Subir
 # a versão é decisão do PO, numa versão nova do standards.
 [toolchain]
-channel = "1.97.0"
+channel = "1.100.1"
 components = ["rustfmt", "clippy"]
 # Só o compilador e os dois componentes: sem a documentação do perfil `default`, que a CI baixaria
 # a cada rodada sem usar.

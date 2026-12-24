@@ -52,9 +52,9 @@ jobs:
       # O uv exato do padrão (o `required-version` do pacote é só a mínima); o Renovate sobe esta
       # versão e o `python-base` a confere. Com pacote Python, o ambiente ativado põe no PATH o Python
       # do `.python-version` dele, o mesmo em que o pre-commit (e os hooks) rodam.
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.10"
+          version: "0.13.17"
           working-directory: ${{ inputs.python-package || '.' }}
           activate-environment: ${{ inputs.python-package != '' }}
       # O pnpm e o Node do `devEngines` do `package.json` (o pnpm baixa a versão, `onFail: "download"`).

@@ -87,7 +87,7 @@
 # `jscpd-base` (hook `standards-version`): um `args` acrescentaria flag ao jscpd (`--threshold`).
 - id: jscpd
   name: jscpd (duplicação, padrão da Welt Studio)
-  entry: hooks/run_jscpd.py uvx jscpd@5.4.3
+  entry: hooks/run_jscpd.py uvx jscpd@5.4.4
   language: script
   pass_filenames: false
   always_run: true
