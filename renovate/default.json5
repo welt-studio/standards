@@ -67,7 +67,7 @@
 
   packageRules: [
     {
-      // A primeira regra: as de baixo (Python, Node e pnpm major, este repo) desligam o merge
+      // A primeira regra: as de baixo (Python, Node e pnpm major, crate 0.x, este repo) desligam o merge
       // automático para o que pede revisão.
       description: "Patch e minor fazem merge sozinhos com a CI verde; major espera o PO.",
       matchUpdateTypes: ["patch", "minor", "pin", "digest"],
@@ -132,6 +132,26 @@
       matchRepositories: ["welt-studio/standards"],
       matchPackageNames: ["pre-commit"],
       groupName: "pre-commit",
+    },
+    {
+      // No Cargo, a minor de uma versão 0.x pode quebrar a API (0.35 → 0.36 é incompatível), e o Renovate
+      // a trata como minor comum: agrupada com o resto, uma quebra segurava tudo (o `egui` no
+      // hyleumworks-studio e o `parley` no ylem, de 15 a 24/12/2026). Juntas num PR só, porque crate da
+      // mesma família sobe na mesma versão.
+      description: "Minor de crate 0.x vem no próprio PR, para revisão: no Cargo ela pode quebrar como uma major.",
+      matchManagers: ["cargo"],
+      matchUpdateTypes: ["minor"],
+      matchCurrentVersion: "/^[~^=]?0\\./",
+      groupName: "Rust 0.x",
+      automerge: false,
+    },
+    {
+      description: "Na 0.0.x, até o patch pode quebrar: vem no mesmo PR.",
+      matchManagers: ["cargo"],
+      matchUpdateTypes: ["patch"],
+      matchCurrentVersion: "/^[~^=]?0\\.0\\./",
+      groupName: "Rust 0.x",
+      automerge: false,
     },
     {
       // O nodejs.org publica só a data, sem hora: o Renovate conta do começo do dia, e o pnpm (12.29.0
