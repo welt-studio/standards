@@ -45,6 +45,7 @@ packages:
 
   vitest@5.0.5: {}
 """
+NAMED_CATALOG = WORKSPACE.replace("catalog:\n", "catalogs:\n  test:\n  ")
 MANAGER: Table = {"name": "pnpm", "version": "12.14.0", "onFail": "download"}
 PACKAGE: Table = {"devEngines": {"packageManager": MANAGER}}
 
@@ -278,6 +279,37 @@ def test_invalid_workspace_package_is_reported(
     write(monorepo / "packages/ui/package.json", "{")
     assert check_pnpm.main([str(monorepo)]) == 1
     assert "packages/ui/package.json: not valid JSON" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "start",
+    [
+        "# Política.\n",
+        "\n  # Política.\n",
+        "---\n# Política.\n",
+        "--- # Política.\n",
+        "\ufeff# Política.\n",
+    ],
+)
+@pytest.mark.parametrize("catalog", ["catalog", "catalogs"])
+def test_comment_above_the_first_key_fails_with_a_catalog(
+    monorepo: Path, capsys: pytest.CaptureFixture[str], start: str, catalog: str
+) -> None:
+    text = WORKSPACE if catalog == "catalog" else NAMED_CATALOG
+    write(monorepo / "pnpm-workspace.yaml", start + text)
+    assert check_pnpm.main([str(monorepo)]) == 1
+    assert "move it below the first key: # Política." in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["# Política.\n" + WORKSPACE.split("catalog:", maxsplit=1)[0], "---\n" + WORKSPACE],
+    ids=["without a catalog", "document marker"],
+)
+def test_other_starts_of_the_workspace_pass(tmp_path: Path, text: str) -> None:
+    workspace = tmp_path / "pnpm-workspace.yaml"
+    write(workspace, text)
+    assert check_pnpm.leading_comment_problems(workspace) == []
 
 
 def test_main_without_files_fails(tmp_path: Path) -> None:

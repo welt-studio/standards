@@ -61,6 +61,19 @@
 
 ## Arquitetura / Design
 
+### [pnpm] Comentário no topo do `pnpm-workspace.yaml` some na atualização do catálogo, sem trava
+
+- [x] **Severidade**: Baixa · `2026-12-24`
+- **Arquivos**: `hooks/check_pnpm.py`
+- **Descrição**: ao atualizar o `catalog`, o Renovate (44.165.0) regrava o arquivo sem os comentários
+  de antes da primeira chave. O shapeshifter-studio perdeu 16 linhas no PR 122, e a CI ficou verde. Os
+  comentários do flowbit e do shapeshifter-studio passaram para baixo da primeira chave, mas nada
+  impede outro projeto de escrever no topo.
+- **Sugestão**: o `pnpm-base` reprova comentário antes da primeira chave no `pnpm-workspace.yaml` com
+  catálogo, com teste. Reprova arquivo que hoje passa: entra na próxima versão major.
+- **Resolvido**: `2026-12-24` — o `pnpm-base` reprova o comentário antes da primeira chave no
+  `pnpm-workspace.yaml` com catálogo.
+
 ### [Renovate] Regras de regex que existem só por causa do comichub e do nebulai
 
 - [x] **Severidade**: Baixa · `2026-10-28`

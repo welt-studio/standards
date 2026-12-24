@@ -1065,7 +1065,8 @@ ou se voltar `allowBuilds`, `onlyBuiltDependencies`, `dangerouslyAllowAllBuilds`
 o `packageManager` (a segunda declaração da versão), ou se entrar `trustPolicyIgnoreAfter`,
 `trustLockfile` (que pula a conferência), `sharedWorkspaceLockfile` (o lockfile único é a lista dos
 pacotes a conferir) ou exceção sem versão exata ou sem motivo. Reprova também o pacote do catálogo com faixa própria (nos
-`package.json` que o `pnpm-lock.yaml` lista como do workspace) e a tag da imagem `ghcr.io/pnpm/pnpm` num Dockerfile
+`package.json` que o `pnpm-lock.yaml` lista como do workspace), o comentário antes da primeira chave do
+`pnpm-workspace.yaml` com catálogo (o Renovate o apaga ao atualizar o catálogo) e a tag da imagem `ghcr.io/pnpm/pnpm` num Dockerfile
 versionado que divirja da versão do `devEngines.packageManager`, por variável ou sem tag: o Renovate
 sobe as duas juntas, e o hook pega a escrita à mão. Versões antigas do pnpm 12 reescrevem o
 `pnpm-workspace.yaml` a cada instalação com um `allowBuilds` de placeholders, que o hook então

@@ -17,6 +17,9 @@ workspace que o declara com faixa própria fica para trás quando o catálogo so
 duas versões (duas cópias do React quebram os hooks). Vale para toda seção, inclusive a
 `peerDependencies`: o pnpm a instala para o próprio pacote (`autoInstallPeers`, o padrão dele).
 
+Com catálogo, o `pnpm-workspace.yaml` começa por uma chave, e não por comentário: ao atualizar o
+catálogo, o Renovate regrava o arquivo sem os comentários de antes da primeira chave.
+
 A tag da imagem `ghcr.io/pnpm/pnpm` nos Dockerfiles versionados é a cópia dessa versão: o hook
 reprova a que divergir, a tag por variável e a imagem sem tag. Python stdlib, sem dependências.
 
@@ -32,7 +35,7 @@ from pathlib import Path
 import dockerfiles
 from parsed import Table, table
 from sources import PACKAGE_JSON, PNPM_LOCKFILE, WORKSPACE
-from yaml_lines import children, meaningful_lines, strip_comment, top_level
+from yaml_lines import MAPPING, Entry, Line, children, meaningful_lines, strip_comment, top_level
 
 HOOK = "pnpm-base"
 PNPM_IMAGE = "ghcr.io/pnpm/pnpm"
@@ -119,6 +122,26 @@ def workspace_problems(text: str) -> list[str]:
     ]
 
 
+def catalog_entries(lines: list[Line]) -> list[Entry]:
+    """O `catalog` e o `catalogs` do `pnpm-workspace.yaml`."""
+    return top_level(lines, "catalog") + top_level(lines, "catalogs")
+
+
+def leading_comment_problems(workspace: Path) -> list[str]:
+    """O comentário de antes da primeira chave, no arquivo com catálogo."""
+    # `utf-8-sig`: a marca de ordem de bytes no começo esconderia o `#`.
+    text = workspace.read_text(encoding="utf-8-sig")
+    if not catalog_entries(meaningful_lines(text)):
+        return []
+    for raw in text.splitlines():
+        content = strip_comment(raw)
+        if MAPPING.match(content):
+            break
+        if content != raw.rstrip():
+            return [f"{workspace}: move it below the first key: {raw[len(content) :].strip()}"]
+    return []
+
+
 def workspace_members(lockfile: str) -> list[str]:
     """As pastas dos pacotes do workspace, relativas à dele: as que o pnpm gravou no lockfile. O
     `packages:` tem padrões e exclusões que só o pnpm resolve, e um `package.json` de teste fora
@@ -146,8 +169,9 @@ def catalog_problems(folder: Path) -> list[str]:
     """As dependências do catálogo com faixa própria, em todo `package.json` do workspace."""
     workspace = folder / WORKSPACE
     lines = meaningful_lines(workspace.read_text(encoding="utf-8"))
-    named = top_level(lines, "catalogs")
-    catalogs = top_level(lines, "catalog")
+    roots = catalog_entries(lines)
+    named = [entry for entry in roots if entry.key != "catalog"]
+    catalogs = [entry for entry in roots if entry.key == "catalog"]
     catalogs += [catalog for entry in named for catalog in children(lines, entry)]
     # Escrito numa linha só, o catálogo passaria sem ser lido.
     inline = [entry for entry in (*named, *catalogs) if entry.value not in {"", "{}"}]
@@ -233,10 +257,14 @@ def main(args: list[str]) -> int:
     report("fora do padrão de instalação da Welt Studio", [f"falta {item}" for item in found])
     catalog = catalog_problems(folder)
     report("the version of a catalog package lives only in the catalog", catalog)
+    comments = leading_comment_problems(workspace)
+    report(
+        "Renovate deletes the comments above the first key when it updates the catalog", comments
+    )
     paths = dockerfiles.dockerfile_paths(HOOK)
     images = [] if paths is None else image_problems(paths, manifest, package)
     report("imagem do pnpm fora da versão do projeto", images)
-    return 1 if found or catalog or images or paths is None else 0
+    return 1 if found or catalog or comments or images or paths is None else 0
 
 
 if __name__ == "__main__":
