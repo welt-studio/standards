@@ -11,18 +11,18 @@ dev = [
     # O pre-commit roda no Python deste ambiente (`uv run pre-commit`), e os hooks herdam esse Python:
     # sem `default_language_version`, a versão vem só do `.python-version` (hook `python-base`).
     "pre-commit==4.7.0",
-    "ruff==0.17.1",
+    "ruff==0.17.8",
     "pyright==1.1.414",
     # Dependência não usada ou não declarada (hook `deptry`)
     "deptry==0.25.1",
     # Padrão de testes da Welt Studio (hook `pytest-base`): ordem aleatória, timeout, rede bloqueada
-    "pytest==9.1.1",
+    "pytest==9.2.0",
     "pytest-cov==7.1.0",
-    "pytest-xdist==3.8.0",
-    "pytest-randomly==5.0.0",
+    "pytest-xdist==3.9.0",
+    "pytest-randomly==5.1.0",
     "pytest-timeout==2.4.0",
     "pytest-socket==0.8.1",
-    "time-machine==3.5.1",
+    "time-machine==3.6.0",
 ]
 
 [tool.uv]

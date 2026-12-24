@@ -57,9 +57,9 @@ jobs:
             python
             audit
       # O uv exato do padrão roda o script (e o `uv export` e o pip-audit dele).
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.10"
+          version: "0.13.17"
       # O Python do padrão para o `uv run` do script (e o do pip-audit), lido uma vez.
       - name: Python do padrão
         run: echo "UV_PYTHON=$(cat .standards/python/.python-version)" >> "$GITHUB_ENV"
@@ -76,7 +76,7 @@ jobs:
       # O binário pronto, em segundos (compilar o cargo-audit levava ~40 minutos), na versão do
       # `audit/tools.toml`.
       - if: ${{ steps.setup.outputs.cargo-audit != '' }}
-        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-audit@${{ steps.setup.outputs.cargo-audit }}
       - name: Auditoria (hook audit)

@@ -163,7 +163,7 @@ repos:
     hooks:
       - id: jscpd
         name: Duplicação (jscpd)
-        entry: hooks/run_jscpd.py uvx jscpd@5.4.3
+        entry: hooks/run_jscpd.py uvx jscpd@5.4.4
         language: script
         pass_filenames: false
         always_run: true
@@ -226,7 +226,7 @@ repos:
   # Renovate só aceitaria migrando, `--strict`) reprova aqui, antes do merge. O `files` padrão do hook
   # não casa com o preset (`renovate/default.json5`), daí a lista própria.
   - repo: https://github.com/renovatebot/pre-commit-hooks
-    rev: 0fd45e236488ed8ee1388b61ddcce9a17bb2ea31 # frozen: 44.198.0
+    rev: fd15e68508449d3fb7e2e9e58775e17065db48ca # frozen: 44.264.1
     hooks:
       - id: renovate-config-validator
         name: Renovate (valida o preset e o renovate.json)
@@ -235,7 +235,7 @@ repos:
 
   # Git - Commits convencionais
   - repo: https://github.com/compilerla/conventional-pre-commit
-    rev: 91ab4bf57e58b32adf1a122681f6ebe164d081c8 # frozen: v4.4.0
+    rev: 33b50eb042bee26eac0ee96ad84aa9c1b4dccdd8 # frozen: v4.5.0
     hooks:
       - id: conventional-pre-commit
         stages: [commit-msg]
