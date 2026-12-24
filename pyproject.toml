@@ -4,7 +4,7 @@
 [project]
 name = "standards"
 version = "0"
-requires-python = "==3.14.*"
+requires-python = "==3.15.*"
 
 [dependency-groups]
 dev = [
