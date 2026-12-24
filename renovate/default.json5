@@ -134,6 +134,14 @@
       groupName: "pre-commit",
     },
     {
+      // O nodejs.org publica só a data, sem hora: o Renovate conta do começo do dia, e o pnpm (12.29.0
+      // em diante) do fim dele. Com os mesmos 7 dias, o Renovate propõe até 24h antes de o pnpm
+      // aceitar, e o PR agrupado sai sem o lockfile (ERR_PNPM_NO_MATURE_MATCHING_VERSION).
+      description: "Node espera um dia a mais que o resto: o pnpm conta a idade dele do fim do dia da publicação.",
+      matchDepNames: ["node"],
+      minimumReleaseAge: "8 days",
+    },
+    {
       description: "Major de Node e pnpm vêm juntos em todos os lugares do projeto, para revisão.",
       matchDepNames: ["node", "pnpm"],
       matchUpdateTypes: ["major"],
