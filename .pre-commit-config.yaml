@@ -231,7 +231,7 @@ repos:
       - id: renovate-config-validator
         name: Renovate (valida o preset e o renovate.json)
         args: [--strict]
-        files: ^(renovate\.json|renovate/default\.json5)$
+        files: ^(renovate\.json|renovate/(default|pinned-gates)\.json5)$
 
   # Git - Commits convencionais
   - repo: https://github.com/compilerla/conventional-pre-commit

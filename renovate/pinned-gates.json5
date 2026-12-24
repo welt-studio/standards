@@ -1,0 +1,17 @@
+// Para o projeto que fixa num teste o hash dos arquivos que chamam a barreira (hyleumworks-studio e
+// ylem): trocar o hash à mão é a revisão, então o PR que mexe neles nunca passa sozinho e seguraria o
+// agrupado. O projeto o herda depois do `default.json5`, no `extends` do `renovate.json`.
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  packageRules: [
+    {
+      description: "Hooks e Actions vêm num PR à parte, para revisão: o projeto fixa o hash destes arquivos.",
+      matchFileNames: [".pre-commit-config.yaml", ".github/workflows/ci.yml"],
+      // O standards já tem o PR dele, com o `rev` dos hooks e os pacotes juntos.
+      matchPackageNames: ["!welt-studio/standards"],
+      matchUpdateTypes: ["minor", "patch", "pin", "digest"],
+      groupName: "hooks e Actions",
+      automerge: false,
+    },
+  ],
+}
