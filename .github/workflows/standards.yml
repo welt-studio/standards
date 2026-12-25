@@ -54,7 +54,7 @@ jobs:
       # do `.python-version` dele, o mesmo em que o pre-commit (e os hooks) rodam.
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.17"
+          version: "0.14.0"
           working-directory: ${{ inputs.python-package || '.' }}
           activate-environment: ${{ inputs.python-package != '' }}
       # O pnpm e o Node do `devEngines` do `package.json` (o pnpm baixa a versão, `onFail: "download"`).
