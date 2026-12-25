@@ -81,11 +81,26 @@
       automerge: false,
     },
     {
-      description: "Minor do Python (3.14 → 3.15) é decisão do PO: depende de wheel das dependências pesadas (torch).",
+      description: "Minor do Python (3.14 → 3.15) em pausa até o PO decidir (2026-12-25): depende de wheel das dependências pesadas (torch).",
       matchDepNames: ["python"],
       matchUpdateTypes: ["minor", "major"],
-      groupName: "Python",
-      automerge: false,
+      enabled: false,
+    },
+    {
+      // Trocar a major da imagem não converte os dados do volume. O `redis` do PyPI não entra: é o cliente.
+      description: "Major do PostgreSQL e do Redis em pausa até o PO marcar a migração dos dados (2026-12-25).",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["postgres", "redis"],
+      matchUpdateTypes: ["major"],
+      enabled: false,
+    },
+    {
+      // A faixa é a do peer do `typescript-eslint` deste repo (`tests/test_renovate_preset.py`): quando
+      // uma versão dele aceitar o TypeScript 7, o PR que a traz reprova até este limite subir junto.
+      description: "TypeScript só até onde o `typescript-eslint` aceita: acima disso o ESLint tipado não roda.",
+      matchManagers: ["npm"],
+      matchPackageNames: ["typescript"],
+      allowedVersions: "<6.1.0",
     },
     {
       // O Python mora só no `python/.python-version` deste repo. Nos projetos, o `.python-version` é
@@ -181,6 +196,9 @@
       versioning: "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$",
       groupName: "welt-studio/standards",
       automerge: false,
+      // A tag `vX.Y.Z` do workflow, e não o SHA: o `standards-version` confere a versão escrita, e a
+      // fonte é este repo.
+      pinDigests: false,
     },
     {
       // Exceção: a v2.0.0 (2024) roda em Node 20, que o GitHub está tirando dos runners, e a migração
