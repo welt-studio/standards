@@ -789,7 +789,7 @@ versão exata (o `version` do `setup-uv`, o `packageManager`), e os hooks `pytho
 reprovam a que divergir. O `[tool.uv] required-version` é a mínima do terminal e não sobe sozinho.
 
 Conferir uma mudança no preset antes do merge (pelo pnpm: o `devEngines` deste repo recusa o `npx`):
-`pnpm dlx --package renovate@44.264.1 renovate-config-validator --no-global renovate/*.json5`.
+`pnpm dlx --package renovate@45.43.0 renovate-config-validator --no-global renovate/*.json5`.
 
 ## Pyright: `pyright/base.json` pelo hook `pyright-base`
 
