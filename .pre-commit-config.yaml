@@ -226,7 +226,7 @@ repos:
   # Renovate só aceitaria migrando, `--strict`) reprova aqui, antes do merge. O `files` padrão do hook
   # não casa com o preset (`renovate/default.json5`), daí a lista própria.
   - repo: https://github.com/renovatebot/pre-commit-hooks
-    rev: fd15e68508449d3fb7e2e9e58775e17065db48ca # frozen: 44.264.1
+    rev: e394aa4d42678fc64b2834d41935669ad2e4d21f # frozen: 45.43.0
     hooks:
       - id: renovate-config-validator
         name: Renovate (valida o preset e o renovate.json)
