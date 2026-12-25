@@ -1,7 +1,9 @@
-"""As idades mínimas do `renovate/default.json5` combinam entre si e com a do pnpm deste repo.
+"""O que o `renovate/default.json5` repete de outro lugar deste repo continua igual a ele.
 
-O pnpm conta a idade do Node do fim do dia da publicação, e o Renovate do começo: com menos de um
-dia a mais que o pnpm, o Renovate propõe o Node que a instalação recusa, e o PR sai sem o lockfile.
+As idades mínimas: o pnpm conta a do Node do fim do dia da publicação, e o Renovate do começo. Com
+menos de um dia a mais que o pnpm, o Renovate propõe o Node que a instalação recusa, e o PR sai sem
+o lockfile. O limite do TypeScript: acima do que o `typescript-eslint` aceita, o ESLint tipado não
+roda.
 """
 
 import re
@@ -25,3 +27,15 @@ def test_minimum_ages_match_pnpm() -> None:
     general = days(r'^  minimumReleaseAge: "(\d+) days",$')
     assert general * MINUTES_PER_DAY == int(pnpm[1])
     assert days(r'matchDepNames: \["node"\],\s+minimumReleaseAge: "(\d+) days"') == general + 1
+
+
+def test_typescript_stops_where_the_linter_stops() -> None:
+    """O limite do TypeScript é o do peer do `typescript-eslint` que este repo instala."""
+    lockfile = (ROOT / "pnpm-lock.yaml").read_text(encoding="utf-8")
+    package = re.search(r"^  typescript-eslint@[\d.]+:\n(?:    .*\n)+", lockfile, re.MULTILINE)
+    assert package, "pnpm-lock.yaml: falta o `typescript-eslint`"
+    peer = re.search(r"typescript: '[^']*(<[\d.]+)'", package[0])
+    assert peer, "typescript-eslint: o peer do `typescript` sem limite de cima"
+    rule = re.search(r'matchPackageNames: \["typescript"\],\s+allowedVersions: "(.+)"', PRESET)
+    assert rule, "default.json5: falta a regra do `typescript`"
+    assert rule[1] == peer[1]
