@@ -87,6 +87,23 @@
   fixar a action pelo SHA da tag, como as outras (`helpers:pinGitHubActionDigests`). Até lá,
   conferir a cada rodada semanal se a release saiu.
 
+### [Renovate] A idade mínima de 7 dias não alcança o que o `Cargo.lock` puxa junto
+
+- [ ] **Severidade**: Média · `2026-12-25`
+- **Arquivos**: `renovate/default.json5` (`minimumReleaseAge`), `hooks/run_audit.py`
+- **Descrição**: no JavaScript e no Python, o pnpm (`minimumReleaseAge`) e o uv (`exclude-newer`)
+  recusam versão nova demais também nas dependências indiretas. No Rust não há equivalente: o
+  Renovate espera os 7 dias da dependência que sobe, e o cargo escolhe a versão mais nova de tudo o
+  que ela arrasta. Medido em `2026-12-25`, com a data de cada versão no crates.io: o PR #25 do
+  hyleumworks-studio trazia o `glam` 0.34.4 (4 dias) e o `wasm-bindgen` 0.2.131 com a família dele
+  (1 dia), e a subida do `wgpu` 31 no ylem, o `pastey` 0.2.4 (do mesmo dia). Nos dois casos a
+  correção foi à mão, com `cargo update --precise`. Vale para o PR agrupado e para o lockfile de
+  segunda, que têm merge automático.
+- **Sugestão**: primeiro conferir se o cargo já tem uma opção estável para isso. Se não, uma trava no
+  hook `audit`: cada par crate e versão que entrou no `Cargo.lock` em relação à `main` com menos de 7
+  dias no crates.io reprova, com a mesma exceção com validade das outras auditorias. É regra nova:
+  espera o fim do congelamento (`2027-01-11`) ou a decisão do PO.
+
 ### [Renovate] Merge automático sem a CI cobrir imagem Docker e docker-compose (risco aceito)
 
 - [ ] **Severidade**: Média · `2026-11-18`
