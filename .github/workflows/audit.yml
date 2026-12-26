@@ -59,7 +59,7 @@ jobs:
       # O uv exato do padrão roda o script (e o `uv export` e o pip-audit dele).
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.13.17"
+          version: "0.14.0"
       # O Python do padrão para o `uv run` do script (e o do pip-audit), lido uma vez.
       - name: Python do padrão
         run: echo "UV_PYTHON=$(cat .standards/python/.python-version)" >> "$GITHUB_ENV"
