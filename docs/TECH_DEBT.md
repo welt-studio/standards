@@ -104,6 +104,17 @@
   dias no crates.io reprova, com a mesma exceção com validade das outras auditorias. É regra nova:
   espera o fim do congelamento (`2027-01-11`) ou a decisão do PO.
 
+### [Vitest] `jsdom` preso antes da 31.3
+
+- [ ] **Severidade**: Baixa · `2026-12-26`
+- **Arquivos**: `vitest/package.json`, `renovate/default.json5`
+- **Descrição**: com o `jsdom` 31.3.0, o Vitest 5.1.2 não lê `Blob` ("Vitest cannot read the bytes of a
+  jsdom Blob"), e o preflight da v15 reprovou o pg-studio e o welt-studio. A correção
+  (vitest-dev/vitest#12353) entrou em `2026-12-21`, ainda sem versão estável.
+- **Sugestão**: quando sair o Vitest com a correção, subir para ela o mínimo do `vitest` e do
+  `@vitest/coverage-v8` nos `peerDependencies` do pacote, tirar a regra do `jsdom` do preset e deixar o
+  Renovate subi-lo.
+
 ### [Renovate] O Rust não se propõe nos projetos
 
 - [ ] **Severidade**: Média · `2026-12-26`

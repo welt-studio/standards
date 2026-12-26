@@ -103,6 +103,13 @@
       allowedVersions: "<6.1.0",
     },
     {
+      // Quando tirar: `docs/TECH_DEBT.md`.
+      description: "jsdom antes da 31.3: com ela, o Vitest 5.1.2 não lê `Blob` (vitest-dev/vitest#12288).",
+      matchManagers: ["npm"],
+      matchPackageNames: ["jsdom"],
+      allowedVersions: "<31.3.0",
+    },
+    {
       // O Python mora só no `python/.python-version` deste repo. Nos projetos, o `.python-version` é
       // a cópia do hook `python-base` (que desfaz outra versão), e a versão nova chega pela versão
       // do standards. Proposto lá, o PR ficaria vermelho e levaria junto o agrupado.

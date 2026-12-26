@@ -293,7 +293,7 @@ importers:
         version: 19.3.1
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@types/node@26.6.5)(@vitest/coverage-v8@5.0.5)(jsdom@31.3.0)(msw@3.0.3(@types/node@26.6.5)(supports-color@7.2.0)(typescript@6.0.3)(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1))
+        version: 5.1.2(@types/node@26.6.5)(@vitest/coverage-v8@5.0.5)(jsdom@31.2.0)(msw@3.0.3(@types/node@26.6.5)(supports-color@7.2.0)(typescript@6.0.3)(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1))
 
   prettier:
     dependencies:
@@ -321,8 +321,8 @@ importers:
         specifier: ^5.0.5
         version: 5.0.5(vitest@5.1.2)
       jsdom:
-        specifier: 31.3.0
-        version: 31.3.0
+        specifier: 31.2.0
+        version: 31.2.0
       msw:
         specifier: ^3.0.3
         version: 3.0.3(@types/node@26.6.5)(supports-color@7.2.0)(typescript@6.0.3)(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1))
@@ -334,7 +334,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       vitest:
         specifier: ^5.0.5
-        version: 5.1.2(@types/node@26.6.5)(@vitest/coverage-v8@5.0.5)(jsdom@31.3.0)(msw@3.0.3(@types/node@26.6.5)(supports-color@7.2.0)(typescript@6.0.3)(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1))
+        version: 5.1.2(@types/node@26.6.5)(@vitest/coverage-v8@5.0.5)(jsdom@31.2.0)(msw@3.0.3(@types/node@26.6.5)(supports-color@7.2.0)(typescript@6.0.3)(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1))
 
 packages:
 
@@ -1494,9 +1494,6 @@ packages:
     resolution: {integrity: sha512-oKnbhFyRIXpUuez8iBMmyEa4nbj4IOQyuhc/wy9kY7/WVPcwIO9VA668Pu8RkO7+0G76SLROeyw9CpQ061i4mA==}
     engines: {node: '>=10'}
 
-  character-entities@2.0.2:
-    resolution: {integrity: sha512-shx7oQ0Awen/BRIdkjkvz54PnEEI/EjwXDSIZp86/KKdbafHh1Df/RYGBhn4hbe2+uKC9FnT5UCEdyPz3ai9hQ==}
-
   chevrotain@12.0.0:
     resolution: {integrity: sha512-csJvb+6kEiQaqo1woTdSAuOWdN0WTLIydkKrBnS+V5gZz0oqBrp4kQ35519QgK6TpBThiG3V1vNSHlIkv4AglQ==}
     engines: {node: '>=22.0.0'}
@@ -2026,8 +2023,8 @@ packages:
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
 
-  jsdom@31.3.0:
-    resolution: {integrity: sha512-hyf2HAV7ephSEDFJmJDEgNqPb303dTULcAgSJWnbNMzSd1Rcaj/CNZ6NUKnA3b59WvlMnq4jufTJ1x9TNY1fmQ==}
+  jsdom@31.2.0:
+    resolution: {integrity: sha512-caXr7Roz//+6iDEMOs+qZr0Fs9CPMx2AErFoDQmmGA14mM4iefbbcikeY5odc8OtlqLaObaB/5P1nlgNzkh9RA==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
     peerDependencies:
       '@napi-rs/canvas': ^1.0.13
@@ -3525,7 +3522,7 @@ snapshots:
       picocolors: 1.1.1
       redent: 3.0.0
     optionalDependencies:
-      vitest: 5.1.2(@types/node@26.6.5)(@vitest/coverage-v8@5.0.5)(jsdom@31.3.0)(msw@3.0.3(@types/node@26.6.5)(supports-color@7.2.0)(typescript@6.0.3)(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1))
+      vitest: 5.1.2(@types/node@26.6.5)(@vitest/coverage-v8@5.0.5)(jsdom@31.2.0)(msw@3.0.3(@types/node@26.6.5)(supports-color@7.2.0)(typescript@6.0.3)(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1))
     transitivePeerDependencies:
       - '@vitest/coverage-v8'
 
@@ -3798,7 +3795,7 @@ snapshots:
       obug: 3.0.0
       std-env: 4.3.0
       tinyrainbow: 3.2.0
-      vitest: 5.1.2(@types/node@26.6.5)(@vitest/coverage-v8@5.0.5)(jsdom@31.3.0)(msw@3.0.3(@types/node@26.6.5)(supports-color@7.2.0)(typescript@6.0.3)(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1))
+      vitest: 5.1.2(@types/node@26.6.5)(@vitest/coverage-v8@5.0.5)(jsdom@31.2.0)(msw@3.0.3(@types/node@26.6.5)(supports-color@7.2.0)(typescript@6.0.3)(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1))
 
   '@vitest/eslint-plugin@1.6.28(@typescript-eslint/eslint-plugin@8.76.0(@typescript-eslint/parser@8.76.0(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)(vitest@5.1.2)':
     dependencies:
@@ -3808,7 +3805,7 @@ snapshots:
     optionalDependencies:
       '@typescript-eslint/eslint-plugin': 8.76.0(@typescript-eslint/parser@8.76.0(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
       typescript: 6.0.3
-      vitest: 5.1.2(@types/node@26.6.5)(@vitest/coverage-v8@5.0.5)(jsdom@31.3.0)(msw@3.0.3(@types/node@26.6.5)(supports-color@7.2.0)(typescript@6.0.3)(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1))
+      vitest: 5.1.2(@types/node@26.6.5)(@vitest/coverage-v8@5.0.5)(jsdom@31.2.0)(msw@3.0.3(@types/node@26.6.5)(supports-color@7.2.0)(typescript@6.0.3)(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1))
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
@@ -3916,8 +3913,6 @@ snapshots:
     dependencies:
       ansi-styles: 4.3.0
       supports-color: 7.2.0
-
-  character-entities@2.0.2: {}
 
   chevrotain@12.0.0:
     dependencies:
@@ -4488,12 +4483,11 @@ snapshots:
 
   js-tokens@4.0.0: {}
 
-  jsdom@31.3.0:
+  jsdom@31.2.0:
     dependencies:
       '@exodus/bytes': 1.16.0
       bcp-47: 3.0.1
       bcp-47-match: 3.0.0
-      character-entities: 2.0.2
       data-urls: 8.0.0
       decimal.js: 10.6.0
       html-encoding-sniffer: 7.0.0
@@ -5043,7 +5037,7 @@ snapshots:
       napi-windows-process-start-time: 0.1.0
       yaml: 2.9.1
 
-  vitest@5.1.2(@types/node@26.6.5)(@vitest/coverage-v8@5.0.5)(jsdom@31.3.0)(msw@3.0.3(@types/node@26.6.5)(supports-color@7.2.0)(typescript@6.0.3)(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1)):
+  vitest@5.1.2(@types/node@26.6.5)(@vitest/coverage-v8@5.0.5)(jsdom@31.2.0)(msw@3.0.3(@types/node@26.6.5)(supports-color@7.2.0)(typescript@6.0.3)(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/mocker': 5.1.2(msw@3.0.3(@types/node@26.6.5)(supports-color@7.2.0)(typescript@6.0.3)(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.4.3(@types/node@26.6.5)(jiti@2.7.0)(yaml@2.9.1))
@@ -5062,7 +5056,7 @@ snapshots:
     optionalDependencies:
       '@types/node': 26.6.5
       '@vitest/coverage-v8': 5.0.5(vitest@5.1.2)
-      jsdom: 31.3.0
+      jsdom: 31.2.0
     transitivePeerDependencies:
       - msw
 
