@@ -104,6 +104,17 @@
   dias no crates.io reprova, com a mesma exceção com validade das outras auditorias. É regra nova:
   espera o fim do congelamento (`2027-01-11`) ou a decisão do PO.
 
+### [Renovate] O Rust não se propõe nos projetos
+
+- [ ] **Severidade**: Média · `2026-12-26`
+- **Arquivos**: `renovate/default.json5`
+- **Descrição**: desde a versão mínima do Rust (v15), cada projeto escolhe a sua no `channel`, mas o
+  Renovate não a propõe. O preset vale nos projetos já no merge, sem tag, e até a v14 o `rust-base`
+  desfaz outra versão: o PR ficaria vermelho.
+- **Sugestão**: com os quatro projetos com Rust na v15 (hyleumworks-studio, nebul-ai,
+  shapeshifter-studio e ylem), manter a regra só no standards (a mínima é do PO) e pôr nos projetos
+  um grupo próprio, com a imagem `rust:` do Dockerfile junto.
+
 ### [Renovate] Merge automático sem a CI cobrir imagem Docker e docker-compose (risco aceito)
 
 - [ ] **Severidade**: Média · `2026-11-18`
@@ -263,6 +274,27 @@
 .standards/required-hooks.yaml --all-files`), independente da config do projeto. As travas de
   forma ficam só como aviso no commit local, onde basta conferir que o id está na entrada.
   Mudança de desenho: decisão do PO.
+
+### [Rust] O `rust-toolchain` sem `.toml` passa por cima da versão mínima
+
+- [ ] **Severidade**: Baixa · `2026-12-26`
+- **Arquivos**: `hooks/check_rust.py`
+- **Descrição**: achado do `/code-review` da versão mínima. O rustup lê o arquivo antigo
+  `rust-toolchain` no lugar do `rust-toolchain.toml` da mesma pasta, e o hook só olha o segundo: com o
+  antigo em `stable`, o hook passa e o clippy roda com outra versão. Nenhum projeto tem esse arquivo
+  hoje.
+- **Sugestão**: reprovar o `rust-toolchain` sem extensão na pasta do crate.
+
+### [Rust] A imagem `rust:` do Dockerfile não é comparada com o `rust-toolchain.toml`
+
+- [ ] **Severidade**: Baixa · `2026-12-26`
+- **Arquivos**: `hooks/check_rust.py`
+- **Descrição**: achado do `/code-review` da versão mínima. O hook pode escrever a mínima no
+  `rust-toolchain.toml` e deixar o Dockerfile na versão anterior. O shapeshifter-studio, o único com
+  a imagem `rust:`, tem um teste próprio (`backend/tests/test_rust_version.py`); outro projeto com
+  ela não teria trava.
+- **Sugestão**: o hook conferir a tag da imagem `rust:` com o `channel`, como o `python-base` faz com
+  a do Python, e o teste do shapeshifter-studio sair.
 
 ### [Hooks] Duas leituras do `.pre-commit-config.yaml`, cada hook com a sua
 

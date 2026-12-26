@@ -1,8 +1,8 @@
-# O compilador da Welt Studio, fixo: com `stable`, um lint novo do clippy numa atualização do rustup
-# (ou da imagem do runner da CI) deixaria o `clippy -D warnings` vermelho sem mudança de código. Subir
-# a versão é decisão do PO, numa versão nova do standards.
+# O `channel` é do projeto: versão exata, da mínima do standards para cima; fora disso, o hook escreve
+# a mínima. Exata porque, com `stable`, um lint novo do clippy deixaria a CI vermelha sem mudança de
+# código.
 [toolchain]
-channel = "1.100.1"
+channel = "1.98.0"
 components = ["rustfmt", "clippy"]
 # Só o compilador e os dois componentes: sem a documentação do perfil `default`, que a CI baixaria
 # a cada rodada sem usar.

@@ -3,10 +3,12 @@
 
 As cópias (`rustfmt.toml`, `clippy.toml` e `rust-toolchain.toml` na pasta) são as do
 `sync_base.py`, de `rust/` deste repo no `rev` declarado: nenhuma das três ferramentas herda config
-de outro arquivo. Os lints moram no `Cargo.toml`, que o Cargo não deixa herdar de fora: o hook
-confere que a tabela de lints (`[workspace.lints]` num workspace, `[lints]` num crate só) tem cada
-lint de `rust/lints.toml` com o mesmo valor. O projeto pode acrescentar lint, não afrouxar um do
-padrão.
+de outro arquivo. No `rust-toolchain.toml`, o `channel` é do projeto: uma versão exata, da mínima do
+padrão para cima; ausente, abaixo dela ou não exata, o hook escreve a mínima.
+
+Os lints moram no `Cargo.toml`, que o Cargo não deixa herdar de fora: o hook confere que a tabela de
+lints (`[workspace.lints]` num workspace, `[lints]` num crate só) tem cada lint de `rust/lints.toml`
+com o mesmo valor. O projeto pode acrescentar lint, não afrouxar um do padrão.
 
 E o MSRV (`rust-version`, a versão mínima do Rust) em cada pacote do workspace: o app
 (`publish = false`) não declara, porque a versão do Rust dele é uma só, a do `rust-toolchain.toml`;
@@ -27,11 +29,43 @@ import tomllib
 from pathlib import Path
 
 import sync_base
-from parsed import Table, items, table
+from parsed import EXACT_VERSION, Table, items, table, version_key
 
-COPIES = ("rustfmt", "clippy", "rust-toolchain")
+COPIES = ("rustfmt", "clippy")
+TOOLCHAIN = "rust-toolchain"
 HOOK = sync_base.hook_id(COPIES[0])
 LINTS = sync_base.ROOT / "rust" / "lints.toml"
+
+
+def channel(text: str) -> str | None:
+    """O `channel` de um `rust-toolchain.toml`; nenhum quando não é uma versão exata."""
+    try:
+        declared = table(tomllib.loads(text).get("toolchain")).get("channel")
+    except tomllib.TOMLDecodeError:
+        return None
+    if isinstance(declared, str) and EXACT_VERSION.fullmatch(declared):
+        return declared
+    return None
+
+
+def toolchain_copy(current: str) -> str:
+    """O `rust-toolchain.toml` do padrão, com o `channel` do projeto quando ele vale."""
+    standard = sync_base.standard_copy(TOOLCHAIN)
+    minimum = channel(standard)
+    if minimum is None:
+        message = f"{sync_base.BASES[TOOLCHAIN][0]}: `channel` sem versão exata"
+        raise ValueError(message)
+    declared = channel(current)
+    if declared is None or version_key(declared) < version_key(minimum):
+        return standard
+    return standard.replace(f'channel = "{minimum}"', f'channel = "{declared}"')
+
+
+def sync_toolchain(folder: Path) -> bool:
+    """Deixa o `rust-toolchain.toml` da pasta no padrão; diz se precisou escrever."""
+    target = folder / sync_base.copy_name(TOOLCHAIN)
+    current = target.read_text(encoding="utf-8") if target.exists() else ""
+    return sync_base.sync(TOOLCHAIN, target, toolchain_copy(current))
 
 
 def lint_table(manifest: Table) -> tuple[str, Table]:
@@ -109,6 +143,7 @@ def main(args: list[str]) -> int:
     folder = Path(args[0])
     if not folder.is_dir():
         return max(synced)
+    synced.append(int(sync_toolchain(folder)))
     manifest_path = folder / "Cargo.toml"
     try:
         manifest = tomllib.loads(manifest_path.read_text(encoding="utf-8"))

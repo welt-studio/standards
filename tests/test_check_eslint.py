@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 import check_eslint
+from parsed import EXACT_VERSION
 
 DECLARED: dict[str, object] = {
     "eslint": "10.16.0",
@@ -50,7 +51,7 @@ def test_declared_versions_are_the_exact_peers() -> None:
     declared = check_eslint.declared_versions()
     assert set(declared) == set(check_eslint.PINNED)
     assert all(
-        isinstance(version, str) and check_eslint.EXACT_VERSION.fullmatch(version)
+        isinstance(version, str) and EXACT_VERSION.fullmatch(version)
         for version in declared.values()
     ), declared
 

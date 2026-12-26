@@ -203,7 +203,8 @@
 
 # O padrão Rust na pasta do `Cargo.toml` (obrigatória em `args`; ex.: `args: [.]`, ou
 # `args: [packages/desktop/src-tauri]`): mantém `rustfmt.toml`, `clippy.toml` e
-# `rust-toolchain.toml` iguais aos de `rust/` do `rev` declarado, e confere que a tabela de lints do
+# `rust-toolchain.toml` iguais aos de `rust/` do `rev` declarado (no último, o `channel` é do
+# projeto: versão exata, da mínima do padrão para cima), e confere que a tabela de lints do
 # `Cargo.toml` (`[workspace.lints]` ou `[lints]`) tem cada lint de `rust/lints.toml`, com o mesmo valor.
 # E o MSRV em cada pacote do workspace, pelo `cargo metadata` (o cargo no PATH): o app
 # (`publish = false`) não declara `rust-version` (a versão é a do `rust-toolchain.toml`); o crate
