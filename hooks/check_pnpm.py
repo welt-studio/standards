@@ -33,14 +33,13 @@ import sys
 from pathlib import Path
 
 import dockerfiles
-from parsed import Table, table
+from parsed import EXACT_VERSION, Table, table
 from sources import PACKAGE_JSON, PNPM_LOCKFILE, WORKSPACE
 from yaml_lines import MAPPING, Entry, Line, children, meaningful_lines, strip_comment, top_level
 
 HOOK = "pnpm-base"
 PNPM_IMAGE = "ghcr.io/pnpm/pnpm"
 # A versão exata: faixa deixaria o pnpm de cada máquina (e o da CI) escolher uma diferente.
-EXACT_VERSION = re.compile(r"\d+\.\d+\.\d+")
 
 # Chave de primeiro nível do YAML (coluna 0), com o valor e um comentário opcional: basta para as
 # configurações, e a stdlib não tem YAML. O catálogo tem um nível a mais e é lido pelo `yaml_lines`.

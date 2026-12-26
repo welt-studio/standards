@@ -47,6 +47,11 @@ BASES: dict[str, tuple[str, str, str | None]] = {
 SHARED_HOOKS = {"rustfmt": "rust-base", "clippy": "rust-base", "rust-toolchain": "rust-base"}
 
 
+# O que é do projeto dentro da cópia: o hook dela o preserva, e o `sync_base.py` sozinho o desfaria,
+# então não a aceita na linha de comando.
+PROJECT_OWNED = {"rust-toolchain": "o `channel`"}
+
+
 def hook_id(name: str) -> str:
     """O id do hook de `name` no `.pre-commit-hooks.yaml` (`ruff` → `ruff-base`): a declaração que
     as mensagens dos hooks usam."""
@@ -59,18 +64,29 @@ def copy_name(name: str) -> str:
 
 
 def header(name: str, source: str, comment: str) -> str:
+    owned = PROJECT_OWNED.get(name)
+    warning = (
+        "NÃO EDITE: o hook desfaz qualquer mudança."
+        if owned is None
+        else f"NÃO EDITE, menos {owned}: o hook desfaz o resto."
+    )
     lines = (
         f"GERADO pelo hook `{hook_id(name)}` de github.com/welt-studio/standards ({source}).",
-        "NÃO EDITE: o hook desfaz qualquer mudança. A versão do padrão é o `rev` desse hook no",
+        f"{warning} A versão do padrão é o `rev` desse hook no",
         ".pre-commit-config.yaml; regra nova entra no standards, para todos os projetos.",
     )
     return "".join(f"{comment} {line}\n" for line in lines) + "\n"
 
 
-def sync(name: str, source: str, target: Path, comment: str | None) -> bool:
-    """Deixa `target` igual ao padrão; diz se precisou escrever."""
+def standard_copy(name: str) -> str:
+    """O texto da cópia de `name`: o padrão, com o aviso de "gerado" quando o formato aceita."""
+    source, _, comment = BASES[name]
     text = (ROOT / source).read_text(encoding="utf-8")
-    expected = text if comment is None else header(name, source, comment) + text
+    return text if comment is None else header(name, source, comment) + text
+
+
+def sync(name: str, target: Path, expected: str) -> bool:
+    """Deixa `target` igual a `expected`; diz se precisou escrever."""
     current = target.read_text(encoding="utf-8") if target.exists() else None
     if current == expected:
         return False
@@ -84,8 +100,9 @@ def sync(name: str, source: str, target: Path, comment: str | None) -> bool:
 
 
 def main(args: list[str]) -> int:
-    if len(args) not in (1, 2) or args[0] not in BASES:
-        sys.stderr.write(f"uso: sync_base.py <{'|'.join(BASES)}> [pasta]\n")
+    names = [name for name in BASES if name not in PROJECT_OWNED]
+    if len(args) not in (1, 2) or args[0] not in names:
+        sys.stderr.write(f"uso: sync_base.py <{'|'.join(names)}> [pasta]\n")
         return 2
     name = args[0]
     folder = Path(*args[1:])
@@ -94,8 +111,7 @@ def main(args: list[str]) -> int:
     if not folder.is_dir():
         sys.stderr.write(f"{hook_id(name)}: a pasta {folder} (args do hook) não existe\n")
         return 1
-    source, target, comment = BASES[name]
-    return 1 if sync(name, source, folder / target, comment) else 0
+    return 1 if sync(name, folder / copy_name(name), standard_copy(name)) else 0
 
 
 if __name__ == "__main__":

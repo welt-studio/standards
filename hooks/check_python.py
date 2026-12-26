@@ -34,7 +34,7 @@ import dockerfiles
 import pyproject
 import sync_base
 import workflows
-from parsed import Table, table
+from parsed import EXACT_VERSION, Table, table, version_key
 
 TOOL = "python"
 HOOK = sync_base.hook_id(TOOL)
@@ -42,8 +42,6 @@ PRE_COMMIT_CONFIG = Path(".pre-commit-config.yaml")
 UV_IMAGE = "ghcr.io/astral-sh/uv"
 # O `required-version` é a mínima: no terminal vale qualquer uv a partir dela.
 MINIMUM = re.compile(r">=(?P<version>\d+\.\d+\.\d+)")
-# A versão literal, como o `setup-uv` e a tag a escrevem.
-LITERAL_VERSION = re.compile(r"\d+\.\d+\.\d+")
 # A chave de topo e o `python` dentro dela, em bloco ou na forma `{python: ...}`.
 LANGUAGE_VERSION_KEY = re.compile(r"^default_language_version\s*:(?P<inline>.*)$")
 PYTHON_KEY = re.compile(r"(^\s+|[{,]\s*)['\"]?python['\"]?\s*:")
@@ -106,10 +104,6 @@ def python_image_problems(paths: list[str]) -> list[str]:
     ]
 
 
-def version_key(version: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in version.split("."))
-
-
 def minimum_problems(config: Table, config_path: Path) -> tuple[str | None, list[str]]:
     """A mínima do `required-version`; ou nenhuma, com o problema."""
     required = table(table(config.get("tool")).get("uv")).get("required-version")
@@ -144,7 +138,7 @@ def exact_copies(
     literal, problems = dockerfiles.literal_tags(dockerfile_paths, UV_IMAGE, hint)
     for where, tag in literal:
         version = dockerfiles.tag_version(tag)
-        if LITERAL_VERSION.fullmatch(version):
+        if EXACT_VERSION.fullmatch(version):
             copies[version].append(where)
         else:
             problems.append(f"{where}: `{UV_IMAGE}`:{tag} não começa pela versão; escreva {hint}")

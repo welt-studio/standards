@@ -8,7 +8,7 @@ import pytest
 import check_rust
 import sync_base
 from gitrepo import write
-from parsed import Table
+from parsed import Table, version_key
 
 STANDARD = tomllib.loads(check_rust.LINTS.read_text(encoding="utf-8"))
 LINTS = """\
@@ -70,14 +70,75 @@ def test_hook_writes_the_copies_and_checks_lints(
     crate(tmp_path / "app", CRATE.replace('name = "app"', 'name = "app"\npublish = false'))
     monkeypatch.chdir(tmp_path)
     assert check_rust.main(["app"]) == 1
-    for name in check_rust.COPIES:
-        source, target, comment = sync_base.BASES[name]
-        assert comment is not None
-        expected = sync_base.header(name, source, comment)
-        expected += (sync_base.ROOT / source).read_text(encoding="utf-8")
-        assert (tmp_path / "app" / target).read_text(encoding="utf-8") == expected
+    for name in (*check_rust.COPIES, check_rust.TOOLCHAIN):
+        expected = sync_base.standard_copy(name)
+        assert (tmp_path / "app" / sync_base.copy_name(name)).read_text(
+            encoding="utf-8"
+        ) == expected
         assert "`rust-base`" in expected
     assert check_rust.main(["app"]) == 0
+
+
+MINIMUM = tomllib.loads(sync_base.standard_copy(check_rust.TOOLCHAIN))["toolchain"]["channel"]
+MAJOR, MINOR, PATCH = version_key(MINIMUM)
+ABOVE = f"{MAJOR}.{MINOR + 1}.0"
+BELOW = f"{MAJOR}.{MINOR - 1}.{PATCH}"
+
+
+def toolchain(channel: str) -> str:
+    """O `rust-toolchain.toml` do padrão com o `channel` dado."""
+    standard = sync_base.standard_copy(check_rust.TOOLCHAIN)
+    return standard.replace(f'channel = "{MINIMUM}"', f'channel = "{channel}"')
+
+
+@pytest.mark.parametrize(
+    "channel",
+    [MINIMUM, f"{MAJOR}.{MINOR}.{PATCH + 1}", ABOVE, f"{MAJOR + 1}.0.0"],
+)
+def test_project_keeps_an_exact_version_from_the_minimum_up(channel: str) -> None:
+    text = toolchain(channel)
+    assert f'channel = "{channel}"' in text
+    assert check_rust.toolchain_copy(text) == text
+
+
+@pytest.mark.parametrize(
+    "current",
+    [
+        *(toolchain(channel) for channel in (BELOW, "stable", f"{MAJOR}.{MINOR + 1}", "nightly")),
+        "",
+        "[toolchain\n",
+        "[toolchain]\nchannel = 1\n",
+    ],
+)
+def test_channel_missing_below_the_minimum_or_not_exact_becomes_the_minimum(current: str) -> None:
+    assert check_rust.toolchain_copy(current) == toolchain(MINIMUM)
+
+
+def test_versions_compare_as_numbers() -> None:
+    assert version_key("1.100.0") > version_key("1.98.0")
+
+
+def test_only_the_channel_belongs_to_the_project() -> None:
+    changed = toolchain(ABOVE).replace('"minimal"', '"default"')
+    assert check_rust.toolchain_copy(changed) == toolchain(ABOVE)
+
+
+def test_shared_script_refuses_the_copy_with_a_project_value(tmp_path: Path) -> None:
+    """Sozinho, o `sync_base.py` trocaria a versão do projeto pela mínima."""
+    assert sync_base.main([check_rust.TOOLCHAIN, str(tmp_path)]) == 2
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_hook_keeps_the_project_version_on_disk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    target = tmp_path / sync_base.copy_name(check_rust.TOOLCHAIN)
+    write(target, toolchain(ABOVE))
+    assert not check_rust.sync_toolchain(Path())
+    write(target, toolchain(BELOW))
+    assert check_rust.sync_toolchain(Path())
+    assert target.read_text(encoding="utf-8") == sync_base.standard_copy(check_rust.TOOLCHAIN)
 
 
 def test_hook_without_manifest_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

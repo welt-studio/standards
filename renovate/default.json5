@@ -121,13 +121,9 @@
       enabled: false,
     },
     {
-      // O compilador do Rust mora só no `rust/rust-toolchain.toml` deste repo: nos projetos, o
-      // arquivo é a cópia do hook `rust-base` (que desfaz outra versão). A imagem `rust:` de um
-      // Dockerfile tem o mesmo nome e sobe à mão, junto com a cópia (no shapeshifter-studio, um teste
-      // compara as duas): sozinha, compilaria com outro Rust.
-      description: "Rust só se propõe no standards; nos projetos ele vem do `rev` do `rust-base`.",
+      // Por que ainda não nos projetos, e quando ligar: `docs/TECH_DEBT.md`.
+      description: "O Rust não se propõe: a mínima é do PO, e os projetos ainda não estão na v15 (2026-12-26).",
       matchDepNames: ["rust"],
-      matchRepositories: ["!welt-studio/standards"],
       enabled: false,
     },
     {

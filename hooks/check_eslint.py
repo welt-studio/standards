@@ -24,7 +24,6 @@ HOOK = "eslint-version"
 STANDARD = ROOT / "eslint" / PACKAGE_JSON
 # Os que andam juntos com o ESLint; os plugins vêm dentro do pacote, em versão fixa.
 PINNED = ("eslint", "@eslint/js", "typescript-eslint")
-EXACT_VERSION = re.compile(r"\d+\.\d+\.\d+")
 # Seção de primeiro nível do lockfile e, dentro de `packages`/`snapshots`, a chave de cada pacote
 # instalado: `  eslint@10.16.0:`, `  '@eslint/js@10.0.1':`, ou com os peers,
 # `  eslint@10.16.0(jiti@…)`.

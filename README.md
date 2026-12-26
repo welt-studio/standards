@@ -700,13 +700,20 @@ fluxo, igual em todos, é este (o `deploy.yml` do flowbit é o modelo):
 
 O padrão Rust (PO, `2026-12-02`) vale para os projetos Rust e para a pasta Rust dos monorepos. O
 rustfmt, o clippy e o rustup não herdam config de outro arquivo, então o hook mantém três cópias na
-pasta do `Cargo.toml`, como o `ruff-base`:
+pasta do `Cargo.toml`, como o `ruff-base` (no `rust-toolchain.toml`, menos a versão):
 
 | Cópia                 | O que fixa                                                                                        |
 | --------------------- | ------------------------------------------------------------------------------------------------- |
 | `rustfmt.toml`        | 100 colunas, `use_small_heuristics = "Max"`, `style_edition = "2024"`, `lf` e os atalhos estáveis |
 | `clippy.toml`         | aninhamento 5 (`excessive_nesting`); tamanho de função e argumentos no padrão do clippy (100 e 7) |
-| `rust-toolchain.toml` | o compilador exato (`1.97.0`), com rustfmt e clippy: lint novo só chega numa versão do standards  |
+| `rust-toolchain.toml` | rustfmt e clippy no perfil mínimo, e a versão mínima do compilador (abaixo)                       |
+
+**Versão do Rust** (PO, `2026-12-26`): o standards diz a mínima, o `channel` do
+`rust/rust-toolchain.toml` deste repo, e cada projeto escolhe a sua no `channel` da cópia, exata e
+da mínima para cima. O hook preserva a do projeto; ausente, abaixo da mínima ou não exata (`stable`,
+`1.98`), ele escreve a mínima. Exata porque, com `stable`, um lint novo do clippy deixaria a CI
+vermelha sem mudança de código. Subir o Rust é um PR do projeto, sem versão nova do
+standards; subir a mínima é decisão do PO.
 
 Os lints moram no `Cargo.toml`, que o Cargo não deixa herdar de fora. O hook confere que a tabela
 de lints (`[workspace.lints]` num workspace, `[lints]` num crate só) tem cada lint de
@@ -739,6 +746,9 @@ O hook não roda o clippy nem o rustfmt: o projeto roda `cargo fmt --all --check
 `cargo clippy --all-targets -- -D warnings` em hooks do pre-commit, com o compilador da cópia. Na
 CI, os mesmos hooks rodam no `standards.yml`, que instala o compilador da cópia.
 
+O hook do pre-commit escrito em Rust (`language: rust`, como o `cargo-machete`) compila fora do
+projeto, com o Rust padrão da máquina (`rustup default`), e não com o da cópia.
+
 ## Renovate: `renovate/default.json5`
 
 A política de versões de todos os projetos, declarada uma vez. Cada projeto só a herda, com um
@@ -769,7 +779,7 @@ num PR à parte, para a troca do hash à mão não segurar o PR agrupado.
 | Em pausa         | não se propõem até o PO decidir: minor do Python (depende de wheel do `torch`) e a major das imagens do PostgreSQL e do Redis (não converte os dados do volume). O TypeScript para onde o `typescript-eslint` aceita (`allowedVersions`)                                                                                                                                                                                                                                                                                                                                                                                                |
 | Segurança        | dependência direta (e a indireta do Python com `uv`): o Renovate acha a falha no OSV e abre o PR na rodada diária, fora do calendário e sem a idade mínima, todas num PR só por projeto. Dependência indireta do JavaScript: o `security-fix` do runner roda o `pnpm audit --fix` todo dia e abre o PR, que também faz merge sozinho, pelo auto-merge nativo, com o `ci` verde. Auditoria que falha, regressão em relação à `main` ou `packageManager` fora de `pnpm@X.Y.Z` (ou de versão que não lê `PNPM_CONFIG_`, como o pnpm 10) derrubam o projeto na rodada, sem PR. Os alertas do Dependabot estão desligados: uma ferramenta só |
 | Actions          | fixadas por SHA, com a versão num comentário                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Fora do Renovate | os `overrides` do pnpm, que o `security-fix` cria e remove, e o `rustsec/audit-check`, preso no commit do `main` até sair release em Node 24. Nos projetos, o Python, o Rust (o `rust-toolchain.toml` e a imagem `rust:`) e o ESLint (`eslint`, `@eslint/js`, `typescript-eslint`), que chegam com a versão do standards                                                                                                                                                                                                                                                                                                                |
+| Fora do Renovate | os `overrides` do pnpm, que o `security-fix` cria e remove, e o `rustsec/audit-check`, preso no commit do `main` até sair release em Node 24. O Rust (o `rust-toolchain.toml` e a imagem `rust:`), que sobe à mão até os projetos chegarem à v15; a mínima é decisão do PO. Nos projetos, o Python e o ESLint (`eslint`, `@eslint/js`, `typescript-eslint`), que chegam com a versão do standards                                                                                                                                                                                                                                       |
 
 Os gerenciadores do Renovate leem sozinhos `package.json` (inclusive `packageManager` e
 `devEngines`), o `catalog` do pnpm, `pyproject.toml` e `uv.lock`, `.python-version`, Dockerfiles,
