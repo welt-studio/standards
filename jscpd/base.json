@@ -17,6 +17,7 @@
     "(?m)^import\\s[^;]*?\\bfrom\\s+\"[^\"]+\";?",
     "(?m)^import\\s+\"[^\"]+\";?"
   ],
+  "minLines": 6,
   "reporters": ["console"],
   "exitCode": 1,
   "noColors": true,
