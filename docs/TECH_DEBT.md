@@ -87,6 +87,19 @@
   fixar a action pelo SHA da tag, como as outras (`helpers:pinGitHubActionDigests`). Até lá,
   conferir a cada rodada semanal se a release saiu.
 
+### [Cargo] `field-offset` 0.3.8 entrou antes dos 7 dias da política (exceção do PO)
+
+- [ ] **Severidade**: Média · `2026-12-28`
+- **Arquivos**: no nebul-ai, `packages/desktop/src-tauri/Cargo.lock`
+- **Descrição**: o autor do `field-offset` retirou do crates.io todas as versões até a 0.3.7, e o
+  `cargo audit --deny yanked` reprova a que estava no lockfile (0.3.6). A única válida é a 0.3.8, de
+  `2026-12-27`, que corrige um uso de memória já liberada em código seguro. Ele é indireto (vem do
+  `gtk`, pelo Tauri), então não há troca. O PO decidiu (`2026-12-28`) subir já, em vez de deixar o
+  projeto parado até `2027-01-03`. O código da mudança foi lido antes. Custo: a versão tem um dia, e a
+  regra dos 7 dias existe para não pegar versão nova com defeito ou comprometida.
+- **Sugestão**: a partir de `2027-01-03`, conferir se a 0.3.8 continua válida e sem aviso no RustSec, e
+  mover esta entrada para o histórico. Se sair outra por defeito, subir pela política normal.
+
 ### [Renovate] A idade mínima de 7 dias não alcança o que o `Cargo.lock` puxa junto
 
 - [ ] **Severidade**: Média · `2026-12-25`
@@ -407,6 +420,23 @@
   igualar só o resolver basta.
 
 ## DX (Developer Experience)
+
+### [ESLint] Commit feito em worktree lê os `tsconfig.json` do lugar errado
+
+- [ ] **Severidade**: Alta · `2026-12-28`
+- **Arquivos**: `eslint/git.mjs` (`gitFiles`)
+- **Descrição**: num commit feito em worktree (`git worktree add`), o git exporta `GIT_DIR` aos hooks,
+  e o `git ls-files` chamado de uma subpasta passa a listar os caminhos como se ela fosse a raiz. Onde
+  o `eslint.config` mora numa subpasta (nebul-ai: `packages/nebulai-ui`), o `tsconfigFiles` devolve
+  caminhos que não existem, os imports por alias (`@/`) ficam sem resolver, e o `import-x/order` com
+  `--fix` reescreve a ordem errada. O commit só passa com os imports na ordem errada, e a CI, que não
+  roda em worktree, o reprova. Reproduzido no nebul-ai em `2026-12-28`: o mesmo arquivo passa sem
+  `GIT_DIR` e reprova com ele. Definir `GIT_WORK_TREE` no comando não resolve: o git o troca por `.`.
+  Custo: uma rodada de CI perdida, e o commit precisou sair de um clone comum.
+- **Sugestão**: tirar do ambiente do `git ls-files` as variáveis que o `git rev-parse --local-env-vars`
+  lista (o `GIT_DIR` entre elas), para o git achar o repositório pela pasta. Provar com um teste que
+  chama o `tsconfigFiles` de uma subpasta de worktree com `GIT_DIR` definido, e conferir se os hooks
+  em Python que chamam o git de uma subpasta têm o mesmo defeito.
 
 ### [pre-commit] Os hooks `eslint` e `prettier` são declarados à mão em cada projeto, e o standards confere a cópia
 
