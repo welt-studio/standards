@@ -1260,6 +1260,19 @@ export default mergeConfig(weltVitestConfig(), { resolve: viteConfig.resolve });
 | Cobertura v8 sobre `src/**`, piso 80 nas quatro métricas | o mesmo piso do backend, contando o código que nenhum teste importa                                                                                                                                                                                                                                                  |
 | Setup                                                    | `jest-dom`, `cleanup()` entre testes (sem `globals` o Testing Library não limpa sozinho) e o servidor MSW com `onUnhandledFrame: "error"`: requisição sem handler reprova, nada sai para a rede. O projeto registra os handlers com `server.use(...)` (`import { server } from "@welt-studio/vitest-config/server"`) |
 
+**Isolamento entre arquivos.** De fábrica, o Vitest monta um jsdom e recarrega os módulos a cada
+arquivo de teste. A suíte que passa sem isso liga `weltVitestConfig({ isolate: false })`: o ambiente
+é reaproveitado, e o padrão devolve antes de cada arquivo:
+
+- o relógio (`vi.useFakeTimers`), os globais (`vi.stubGlobal`) e as variáveis de ambiente (`vi.stubEnv`);
+- o `localStorage`, o `sessionStorage`, os cookies e a URL;
+- os atributos do `<html>` e do `<body>` (a classe do tema, por exemplo).
+
+O resto é do projeto: um `vi.mock` em arquivo de teste pode não pegar, porque outro arquivo já
+carregou o módulo; o `vi.resetModules` deixa duas cópias do módulo; e estado guardado em módulo passa
+de um arquivo para o outro. Antes de adotar, a suíte roda algumas vezes com
+`vitest run --no-isolate`, porque a ordem é aleatória.
+
 O jsdom vem do pacote. O projeto instala o `vitest` e o `@vitest/coverage-v8`, **na mesma versão**:
 o `coverage-v8` exige a versão exata do `vitest` como `peerDependency`, e o Vitest avisa "Running
 mixed versions is not supported" quando elas diferem (o Renovate sobe as duas no mesmo PR, pelo
