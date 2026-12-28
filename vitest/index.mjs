@@ -24,15 +24,21 @@ import { fileURLToPath } from "node:url";
 const COVERAGE_FLOOR = 80;
 
 const setupFile = fileURLToPath(new URL("./setup.mjs", import.meta.url));
+const sharedEnvironmentSetupFile = fileURLToPath(
+  new URL("./setup-shared-environment.mjs", import.meta.url),
+);
 
 /**
  * @param {object} [options]
  * @param {string[]} [options.setupFiles] setup do projeto, rodado depois do setup do padrão
+ * @param {boolean} [options.isolate] `false` reaproveita o ambiente entre os arquivos de teste, em vez
+ *   de montar um jsdom e recarregar os módulos a cada um. Só para a suíte que passa assim
  */
-export function weltVitestConfig({ setupFiles = [] } = {}) {
+export function weltVitestConfig({ setupFiles = [], isolate = true } = {}) {
   return {
     test: {
       environment: "jsdom",
+      isolate,
       // `describe`/`it`/`expect` importados de "vitest": sem import, o `tsc` reprova.
       globals: false,
       // Desde o Node 25 há um `localStorage` do próprio Node, que sem `--localstorage-file` fica
@@ -41,7 +47,7 @@ export function weltVitestConfig({ setupFiles = [] } = {}) {
       // Teste unitário fica ao lado do arquivo que testa, com uma forma só de nome. E2E é do
       // Playwright, fora daqui.
       include: ["src/**/*.test.{ts,tsx}"],
-      setupFiles: [setupFile, ...setupFiles],
+      setupFiles: [sharedEnvironmentSetupFile, setupFile, ...setupFiles],
       // Ordem aleatória: teste que depende de outro aparece.
       sequence: { shuffle: true },
       // Todo `vi.spyOn` volta ao original depois de cada teste: um mock esquecido não vaza para o

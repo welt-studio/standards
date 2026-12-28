@@ -24,7 +24,8 @@
     "index.d.ts",
     "server.mjs",
     "server.d.ts",
-    "setup.mjs"
+    "setup.mjs",
+    "setup-shared-environment.mjs"
   ],
   "scripts": {
     "test": "node --test test/"

@@ -6,3 +6,6 @@ node_modules/
 .pytest_cache/
 .ruff_cache/
 .coverage
+
+# Projeto temporário do teste do `vitest-config`, se a rodada for interrompida
+vitest/test/tmp-project-*/
