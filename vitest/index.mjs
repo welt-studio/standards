@@ -17,11 +17,24 @@
  * porque o pnpm só deixa importar o que está no `package.json` (e o Knip cobra o mesmo); os
  * `peerDependencies` dizem as versões aceitas.
  */
+import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 
 // Piso de cobertura, igual para todos (decisão do PO, 2026-10-25). O do backend é o mesmo número,
 // no hook `pytest-base`.
 const COVERAGE_FLOOR = 80;
+
+// De 2 a 3 processos, medido num terço da suíte do comichub em 2026-12-28. O piso é a CI: o padrão do
+// Vitest é um núcleo a menos, e no runner de 2 núcleos isso é um arquivo por vez (76 s, contra 45 s com
+// dois). O teto é a máquina de quem desenvolve: com o padrão, 9 processos em 10 núcleos gastam 292 s de
+// CPU, contra 191 s com três, e travam a suíte de outro projeto que rode ao lado.
+const MIN_WORKERS = 2;
+const MAX_WORKERS = 3;
+
+// O prazo pega o teste travado, não o lento. Com os 5 s do Vitest, a máquina disputada estoura o prazo
+// de teste bom, e o Vitest não interrompe o que estourou: sem isolamento, ele segue rodando e reprova os
+// testes seguintes do mesmo processo.
+const TEST_TIMEOUT_MS = 15_000;
 
 const setupFile = fileURLToPath(new URL("./setup.mjs", import.meta.url));
 const sharedEnvironmentSetupFile = fileURLToPath(
@@ -39,6 +52,8 @@ export function weltVitestConfig({ setupFiles = [], isolate = true } = {}) {
     test: {
       environment: "jsdom",
       isolate,
+      maxWorkers: Math.min(Math.max(availableParallelism() - 1, MIN_WORKERS), MAX_WORKERS),
+      testTimeout: TEST_TIMEOUT_MS,
       // `describe`/`it`/`expect` importados de "vitest": sem import, o `tsc` reprova.
       globals: false,
       // Desde o Node 25 há um `localStorage` do próprio Node, que sem `--localstorage-file` fica
