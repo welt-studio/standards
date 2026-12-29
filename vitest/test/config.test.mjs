@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+import os from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -21,6 +23,7 @@ test("o padrão fixa os campos que os projetos herdam", () => {
   assert.equal(config.environment, "jsdom");
   assert.equal(config.isolate, true);
   assert.equal(config.globals, false);
+  assert.equal(config.testTimeout, 15_000);
   assert.equal(config.restoreMocks, true);
   assert.deepEqual(config.sequence, { shuffle: true });
   assert.equal(config.coverage.provider, "v8");
@@ -31,6 +34,24 @@ test("o padrão fixa os campos que os projetos herdam", () => {
     branches: backendFloor,
     statements: backendFloor,
   });
+});
+
+test("de 2 a 3 processos, conforme os núcleos da máquina", (context) => {
+  const cores = context.mock.method(os, "availableParallelism");
+  syncBuiltinESMExports();
+  context.after(() => {
+    cores.mock.restore();
+    syncBuiltinESMExports();
+  });
+  for (const [available, workers] of [
+    [1, 2],
+    [2, 2],
+    [4, 3],
+    [10, 3],
+  ]) {
+    cores.mock.mockImplementation(() => available);
+    assert.equal(weltVitestConfig().test.maxWorkers, workers, `${available} núcleos`);
+  }
 });
 
 test("os setups do padrão existem e rodam antes do setup do projeto", () => {
