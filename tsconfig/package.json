@@ -1,6 +1,6 @@
 {
   "name": "@welt-studio/tsconfig",
-  "version": "15.1.0",
+  "version": "15.2.0",
   "description": "tsconfig base da Welt Studio para os frontends em TypeScript",
   "license": "UNLICENSED",
   "repository": {
