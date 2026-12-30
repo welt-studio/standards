@@ -5,13 +5,12 @@
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   packageRules: [
     {
-      description: "Hooks e Actions vêm num PR à parte, para revisão: o projeto fixa o hash destes arquivos.",
+      description: "Hooks e Actions vêm num PR à parte: o projeto fixa o hash destes arquivos.",
       matchFileNames: [".pre-commit-config.yaml", ".github/workflows/ci.yml"],
       // O standards já tem o PR dele, com o `rev` dos hooks e os pacotes juntos.
       matchPackageNames: ["!welt-studio/standards"],
       matchUpdateTypes: ["minor", "patch", "pin", "digest"],
       groupName: "hooks e Actions",
-      automerge: false,
     },
   ],
 }
