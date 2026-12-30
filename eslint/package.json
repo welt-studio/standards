@@ -34,20 +34,20 @@
   },
   "dependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
-    "@eslint-react/eslint-plugin": "5.30.9",
-    "@tanstack/eslint-plugin-query": "5.108.8",
+    "@eslint-react/eslint-plugin": "5.30.10",
+    "@tanstack/eslint-plugin-query": "5.108.9",
     "@vitest/eslint-plugin": "1.6.28",
     "eslint-config-prettier": "10.2.0",
     "eslint-import-resolver-typescript": "4.4.6",
     "eslint-plugin-boundaries": "7.4.5",
     "eslint-plugin-i18next": "6.1.5",
-    "eslint-plugin-import-x": "4.20.3",
-    "eslint-plugin-jest-dom": "5.12.3",
+    "eslint-plugin-import-x": "4.20.4",
+    "eslint-plugin-jest-dom": "5.12.5",
     "eslint-plugin-jsx-a11y-x": "0.2.1",
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-react-refresh": "0.5.8",
     "eslint-plugin-testing-library": "7.16.3",
-    "globals": "17.15.0"
+    "globals": "17.15.1"
   },
   "peerDependencies": {
     "@eslint/js": "10.0.1",
@@ -56,9 +56,9 @@
     "typescript-eslint": "8.76.0"
   },
   "devDependencies": {
-    "@tanstack/query-core": "5.108.8",
-    "@tanstack/react-router": "1.171.0",
-    "@tanstack/router-core": "1.172.0",
+    "@tanstack/query-core": "5.108.9",
+    "@tanstack/react-router": "1.172.1",
+    "@tanstack/router-core": "1.173.1",
     "@types/react": "19.3.4",
     "react": "19.3.1",
     "vitest": "5.1.2"
