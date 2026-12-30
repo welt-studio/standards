@@ -573,7 +573,8 @@ Cada projeto tem um `ci.yml` só, sem gatilho no push da `main`: o PR já testou
 `ci` é o único check obrigatório da `main` (ruleset da organização): ele reprova quando algum job
 falhou ou foi cancelado, e passa quando foram pulados. Todo dia, a rodada agendada roda só a
 auditoria (um job, cerca de um minuto), e a vermelha abre uma issue: vulnerabilidade nova aparece no
-mesmo dia, mesmo sem PR aberto.
+mesmo dia, mesmo sem PR aberto. A primeira rodada que volta a passar fecha a issue, para a falha
+seguinte avisar de novo.
 
 Depois dos hooks, o `standards.yml` baixa o standards na versão do próprio workflow
 (`job.workflow_repository` e `job.workflow_sha`) e roda o `hooks/check_standards.py` dela: os hooks

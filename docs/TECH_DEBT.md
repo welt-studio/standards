@@ -117,6 +117,19 @@
   dias no crates.io reprova, com a mesma exceção com validade das outras auditorias. É regra nova:
   espera o fim do congelamento (`2027-01-11`) ou a decisão do PO.
 
+### [Renovate] A atualização semanal do lockfile pula versão maior de faixa sem teto
+
+- [ ] **Severidade**: Média · `2026-12-30`
+- **Arquivos**: `renovate/default.json5` (`lockFileMaintenance`), o `pyproject.toml` dos projetos
+- **Descrição**: versão maior pede revisão, mas a dependência Python declarada só com piso
+  (`stripe>=15.3.0`) sobe para a maior nova dentro do PR semanal do lockfile, que tem merge
+  automático com a CI verde. Medido em `2026-12-30`, no PR #142 do shapeshifter-studio: Stripe 15 para
+  17, Sentry 2 para 3 (que tirou o `send_default_pii`, a trava de dado pessoal) e `cryptography` 50
+  para 51. Ali o Pyright reprovou; sem mudança de tipo, entraria sozinho.
+- **Sugestão**: teto de versão maior nas dependências diretas dos projetos (`>=15.3,<16`), para a maior
+  sair no PR próprio dela, e uma trava no hook `python-base` que cobre o teto. A trava é regra nova:
+  espera o fim do congelamento (`2027-01-11`) ou a decisão do PO.
+
 ### [Vitest] `jsdom` preso antes da 31.3
 
 - [ ] **Severidade**: Baixa · `2026-12-26`

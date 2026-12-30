@@ -20,6 +20,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # O aviso da rodada agendada: o job `audit` procura a issue aberta, e o `notify` a abre e a fecha.
+  ISSUE_TITLE: Security Audit falhou na execução agendada
+
 jobs:
   # Um job só: cada job é cobrado em minutos inteiros, e as auditorias levam segundos. O script roda
   # as três mesmo com uma vermelha (o log mostra tudo que reprova de uma vez).
@@ -27,6 +31,11 @@ jobs:
     name: Auditoria
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: read # o passo da issue aberta
+    outputs:
+      open-issue: ${{ steps.issue.outputs.number }}
     env:
       # O script do standards baixado abaixo: o `--setup` e a auditoria.
       AUDIT: .standards/hooks/run_audit.py
@@ -81,15 +90,30 @@ jobs:
           tool: cargo-audit@${{ steps.setup.outputs.cargo-audit }}
       - name: Auditoria (hook audit)
         run: uv run --no-project "$AUDIT"
+      # A issue aberta por uma rodada vermelha, para o job `notify` a fechar: sem isto, ele teria de rodar
+      # todo dia em todo projeto (um minuto cobrado cada) só para descobrir que não há nenhuma.
+      - name: Issue de uma rodada vermelha anterior
+        id: issue
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          number=$(gh issue list --state open --limit 100 --json number,title \
+            --jq '[.[] | select(.title == env.ISSUE_TITLE) | .number] | first // empty')
+          echo "number=$number" >> "$GITHUB_OUTPUT"
 
   # Rodada agendada vermelha não notifica ninguém: a issue é o aviso. Ela é aberta (ou reaberta, com
   # um comentário) quando a auditoria fica vermelha; enquanto continua aberta, as rodadas diárias
-  # seguintes não comentam de novo, para a mesma falha não virar um aviso por dia. No PR, o check
-  # vermelho já é o aviso.
+  # seguintes não comentam de novo, para a mesma falha não virar um aviso por dia. A rodada que passa a
+  # fecha: aberta para sempre, ela calaria a falha seguinte (o nebulai em 2026-12-30, com a issue de
+  # 07/12). No PR, o check vermelho já é o aviso.
   notify:
     name: Issue da auditoria agendada
     needs: audit
-    if: ${{ failure() && github.event_name == 'schedule' }}
+    if: >-
+      ${{ !cancelled() && github.event_name == 'schedule'
+      && (needs.audit.result == 'failure' || needs.audit.outputs.open-issue != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -98,14 +122,19 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          RESULT: ${{ needs.audit.result }}
+          OPEN_ISSUE: ${{ needs.audit.outputs.open-issue }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          TITLE="Security Audit falhou na execução agendada"
+          if [ "$RESULT" = success ]; then
+            gh issue close "$OPEN_ISSUE" --comment "A auditoria agendada voltou a passar: $RUN_URL"
+            exit 0
+          fi
           BODY="A auditoria agendada de dependências terminou vermelha. Os passos que falharam dizem o que mudou.
 
           Execução: $RUN_URL"
-          read -r EXISTING STATE < <(gh issue list --state all --search "$TITLE in:title" --limit 1 \
+          read -r EXISTING STATE < <(gh issue list --state all --search "$ISSUE_TITLE in:title" --limit 1 \
             --json number,state --jq '.[0] // {} | "\(.number // "") \(.state // "")"')
           if [ "$STATE" = OPEN ]; then
             echo "A issue #$EXISTING já está aberta: sem comentário novo."
@@ -113,5 +142,5 @@ jobs:
             gh issue reopen "$EXISTING"
             gh issue comment "$EXISTING" --body "$BODY"
           else
-            gh issue create --title "$TITLE" --body "$BODY"
+            gh issue create --title "$ISSUE_TITLE" --body "$BODY"
           fi
