@@ -155,14 +155,15 @@
 ### [Renovate] Merge automático sem a CI cobrir imagem Docker e docker-compose (risco aceito)
 
 - [ ] **Severidade**: Média · `2026-11-18`
-- **Arquivos**: `renovate/default.json5` (regra "Patch e minor fazem merge sozinhos"); nos projetos,
+- **Arquivos**: `renovate/default.json5` (o `automerge`); nos projetos,
   os workflows de CI
 - **Descrição**: o PO religou o merge automático de patch, minor e lockfile (`2026-11-18`) sabendo
   que o motivo que o desligou em `2026-10-23` continua em parte: a CI de alguns projetos não monta a
   imagem Docker em PR, Dockerfile de produção e docker-compose não disparam teste, e no nebulai o
   PR roda só Ruff nos arquivos alterados, Knip e audit. Custo: um patch ou minor que só quebra o
   build da imagem (o uv e o pnpm das imagens, pelos gerenciadores por regex, ou uma dependência que
-  muda o que o Dockerfile copia) entra na `main` com a CI verde e quebra o deploy seguinte.
+  muda o que o Dockerfile copia) entra na `main` com a CI verde e quebra o deploy seguinte. Desde
+  `2026-12-30` vale também para major (decisão do PO: tudo com merge automático).
 - **Sugestão**: na otimização geral da CI (combinada com o PO), cada projeto passa a montar a
   imagem e validar o docker-compose em PR que mexe neles (o pg-studio já monta desde
   `2026-11-16`), e o nebulai roda o padrão inteiro no PR. Enquanto isso não acontece, o deploy

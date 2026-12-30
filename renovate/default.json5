@@ -9,7 +9,7 @@
     ":enablePreCommit",
     // Actions fixadas por SHA, com a versão num comentário ao lado: uma tag pode ser movida, um SHA não.
     "helpers:pinGitHubActionDigests",
-    // Um PR por projeto com tudo que não é major; cada major vem no seu, para revisão.
+    // Um PR por projeto com tudo que não é major; cada major vem no seu, para uma que quebra não segurar o resto.
     "group:allNonMajor",
   ],
 
@@ -26,7 +26,6 @@
   lockFileMaintenance: {
     enabled: true,
     schedule: ["* * * * 1"],
-    automerge: true,
   },
 
   // A versão mais nova com pelo menos 7 dias de publicada. Versão sem data no registro fica retida.
@@ -40,10 +39,7 @@
   // Todas as correções de vulnerabilidade de um projeto num PR só: correções que dependem umas das
   // outras (pacote e dependência dele, ambos com alerta) só resolvem o lockfile juntas, e um PR por
   // correção abriria dezenas de PRs de uma vez, cada um rodando a CI. Quem alimenta este bloco é o
-  // OSV (abaixo): os alertas do Dependabot estão desligados. Sem `automerge` aqui de propósito: o
-  // Renovate aplica este bloco como `force`, por cima de toda regra, e um `automerge: true` faria
-  // merge até de major. Sem ele, a correção segue as regras de baixo: patch e minor fazem merge
-  // sozinhos; major e o que pede revisão esperam o PO.
+  // OSV (abaixo): os alertas do Dependabot estão desligados. O merge é o de todo PR (`automerge`, abaixo).
   vulnerabilityAlerts: {
     groupName: "security fixes",
   },
@@ -55,31 +51,23 @@
   // dia e abre o PR. Opção experimental do Renovate.
   osvVulnerabilityAlerts: true,
 
-  // Merge automático de patch, minor, lockfile e correção de segurança (decisão do PO, 2026-11-18;
-  // desligado desde 2026-10-23). O merge é o nativo do GitHub (decisão do PO, 2026-12-04): o Renovate
+  // Merge automático de tudo, major inclusive, em todo repositório, este também (decisão do PO,
+  // 2026-12-30: "já tem CI para proteger"; antes, major, crate 0.x e o standards esperavam o PO). A
+  // trava é a CI: o que os testes não exercitam entra sem ninguém ver. O que chega aos usuários ainda
+  // espera a publicação de cada projeto, e a biblioteca que sobe aqui só chega a eles com uma versão nova.
+  // O merge é o nativo do GitHub (decisão do PO, 2026-12-04): o Renovate
   // liga o auto-merge no PR, e o GitHub junta assim que o check `ci` fica verde, sem esperar a rodada
-  // seguinte do runner. Quem segura é o ruleset da organização: o `ci` (que agrega todos os jobs do
-  // projeto, a auditoria inclusive) é obrigatório e estrito, o PR precisa estar em dia com a `main`.
+  // seguinte do runner. Quem segura é o ruleset: o `ci` (que agrega todos os jobs do projeto, a
+  // auditoria inclusive; aqui, "Padrão e testes") é obrigatório e estrito, o PR precisa estar em dia com
+  // a `main`. No `welt-studio/renovate`, sem check obrigatório nem auto-merge, é o próprio Renovate que
+  // junta o PR, na rodada seguinte, com a CI verde.
   // Por isso o `rebaseWhen` fica no padrão (`auto`, que com merge automático é "atrás da `main`"): o
   // Renovate refaz o PR que ficou para trás, e dois PRs não entram um depois do outro sem terem sido
   // testados juntos. Pré-requisito no projeto: "Allow auto-merge" ligado no repositório.
+  automerge: true,
   platformAutomerge: true,
 
   packageRules: [
-    {
-      // A primeira regra: as de baixo (Python, Node e pnpm major, crate 0.x, este repo) desligam o merge
-      // automático para o que pede revisão.
-      description: "Patch e minor fazem merge sozinhos com a CI verde; major espera o PO.",
-      matchUpdateTypes: ["patch", "minor", "pin", "digest"],
-      automerge: true,
-    },
-    {
-      // Aqui, o que entra na `main` só chega aos projetos com uma versão nova (`vX.Y.Z`), que é
-      // decisão do PO: merge sozinho deixaria a `main` à frente da última versão sem ninguém ver.
-      description: "No standards, todo PR espera o PO, que corta a tag.",
-      matchRepositories: ["welt-studio/standards"],
-      automerge: false,
-    },
     {
       description: "Minor do Python (3.14 → 3.15) em pausa até o PO decidir (2026-12-25): depende de wheel das dependências pesadas (torch).",
       matchDepNames: ["python"],
@@ -156,12 +144,11 @@
       // a trata como minor comum: agrupada com o resto, uma quebra segurava tudo (o `egui` no
       // hyleumworks-studio e o `parley` no ylem, de 15 a 24/12/2026). Juntas num PR só, porque crate da
       // mesma família sobe na mesma versão.
-      description: "Minor de crate 0.x vem no próprio PR, para revisão: no Cargo ela pode quebrar como uma major.",
+      description: "Minor de crate 0.x vem no próprio PR: no Cargo ela pode quebrar como uma major.",
       matchManagers: ["cargo"],
       matchUpdateTypes: ["minor"],
       matchCurrentVersion: "/^[~^=]?0\\./",
       groupName: "Rust 0.x",
-      automerge: false,
     },
     {
       description: "Na 0.0.x, até o patch pode quebrar: vem no mesmo PR.",
@@ -169,7 +156,6 @@
       matchUpdateTypes: ["patch"],
       matchCurrentVersion: "/^[~^=]?0\\.0\\./",
       groupName: "Rust 0.x",
-      automerge: false,
     },
     {
       // O nodejs.org publica só a data, sem hora: o Renovate conta do começo do dia, e o pnpm (12.29.0
@@ -180,25 +166,22 @@
       minimumReleaseAge: "8 days",
     },
     {
-      description: "Major de Node e pnpm vêm juntos em todos os lugares do projeto, para revisão.",
+      description: "Major de Node e pnpm vêm juntos em todos os lugares do projeto.",
       matchDepNames: ["node", "pnpm"],
       matchUpdateTypes: ["major"],
       groupName: "{{depName}} major",
-      automerge: false,
     },
     {
       // Uma versão só deste repo (`vX.Y.Z`) para hooks, pacotes e preset (README, "Versão e
       // publicação"): o `rev` do pre-commit e os pacotes do `package.json` sobem juntos, num PR só,
       // e o hook `standards-version` reprova o projeto com versões misturadas. Os pacotes chegam
-      // aqui com o `packageName` deste repo (ver o `customManagers`). Sem merge automático: versão
-      // do padrão muda o que reprova nos projetos, e o PO revisa. As tags por pacote da numeração
+      // aqui com o `packageName` deste repo (ver o `customManagers`). As tags por pacote da numeração
       // antiga (`ruff-v2.2.0`) não casam com o `versioning` e ficam de fora: o projeto passa para a
       // versão única num PR próprio, à mão.
-      description: "Este repo numa versão só: hooks e pacotes no mesmo PR, para revisão do PO.",
+      description: "Este repo numa versão só: hooks e pacotes no mesmo PR.",
       matchPackageNames: ["welt-studio/standards"],
       versioning: "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$",
       groupName: "welt-studio/standards",
-      automerge: false,
       // A tag `vX.Y.Z` do workflow, e não o SHA: o `standards-version` confere a versão escrita, e a
       // fonte é este repo.
       pinDigests: false,
